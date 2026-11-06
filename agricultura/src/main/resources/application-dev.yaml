@@ -1,0 +1,16 @@
+# Perfil de desarrollo: valores locales cómodos, mismos secretos por defecto
+# que application.yaml. NUNCA usar este perfil en producción.
+spring:
+  jpa:
+    show-sql: false
+  flyway:
+    clean-disabled: true
+
+logging:
+  level:
+    com.mango.agricultura: DEBUG
+    org.springframework.amqp: INFO
+
+app:
+  seed:
+    enabled: true

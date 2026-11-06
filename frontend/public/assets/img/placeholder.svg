@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <rect width="400" height="300" fill="#f1f5f9"/>
+  <path d="M200 110c-25 0-45 20-45 45s20 45 45 45 45-20 45-45-20-45-45-45z" fill="#cbd5e1"/>
+  <path d="M175 90c10-15 30-20 45-12-8 12-22 18-45 12z" fill="#059669" opacity=".5"/>
+  <text x="200" y="235" font-family="system-ui" font-size="14" fill="#94a3b8" text-anchor="middle">Sin imagen</text>
+</svg>

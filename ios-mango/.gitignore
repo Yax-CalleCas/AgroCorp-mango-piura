@@ -1,0 +1,29 @@
+# ============================================================================
+# Proyecto iOS — generado con XcodeGen desde project.yml
+# ============================================================================
+
+# Proyecto generado: se recrea con `xcodegen generate`
+MangoApp.xcodeproj/
+
+# Datos de usuario de Xcode
+**/xcuserdata/
+**/*.xcuserstate
+
+# Build
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# macOS
+.DS_Store
+
+# Credenciales locales (nunca subir)
+*.p12
+*.mobileprovision
+ExportOptions.plist

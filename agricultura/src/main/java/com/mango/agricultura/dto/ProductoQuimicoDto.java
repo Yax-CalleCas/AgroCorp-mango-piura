@@ -1,0 +1,44 @@
+package com.mango.agricultura.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Producto químico o insumo agrícola expuesto al frontend.
+ * Incluye categoría, composición y presentación para las fichas técnicas.
+ */
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ProductoQuimicoDto {
+    private Integer id;
+    private String nombre;
+    private String tipo;
+    private String categoria;
+    private String composicion;
+    private String presentacion;
+    private String unidadMedida;
+    private String dosisRecomendada;
+    private String etapaFisiologicaIdeal;
+    private String descripcion;
+    private BigDecimal precio;
+
+    /** Stock en unidad base (decimal: 2.5 L es válido). */
+    private BigDecimal stock;
+
+    private BigDecimal unidadesPorPresentacion;
+    private Boolean activo;
+    private String imagenUrl;
+
+    // IDs y nombres relacionados para los filtros del catálogo
+    private List<Integer> plagasIds;
+    private List<String> plagasNombres;
+    private List<Integer> etapasIds;
+    private List<String> etapasNombres;
+}
