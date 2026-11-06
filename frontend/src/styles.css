@@ -1,0 +1,611 @@
+@import "tailwindcss";
+
+/* ============================================================
+   AgroCorp Mango — Design System 2.0
+   Agtech premium: esmeralda profundo, neutros fríos, tipografía
+   editorial y superficies de alta densidad. Tailwind CSS v4.
+   ============================================================ */
+
+@theme {
+  /* Marca */
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
+  --color-brand-950: #022c22;
+  --color-brand-975: #011e18;
+
+  /* Neutros corporativos */
+  --color-ink-50: #f8fafc;
+  --color-ink-100: #f1f5f9;
+  --color-ink-200: #e2e8f0;
+  --color-ink-300: #cbd5e1;
+  --color-ink-400: #94a3b8;
+  --color-ink-500: #64748b;
+  --color-ink-600: #475569;
+  --color-ink-700: #334155;
+  --color-ink-800: #1e293b;
+  --color-ink-900: #0f172a;
+  --color-ink-950: #070d18;
+
+  /* Breakpoint extra para pantallas muy estrechas */
+  --breakpoint-xs: 26rem;
+
+  /* Superficies cálidas */
+  --color-sand-50: #faf9f6;
+  --color-sand-100: #f5f3ed;
+  --color-sand-200: #eae6dc;
+  --color-sand-300: #d9d2c2;
+
+  /* Acentos de estado */
+  --color-warn-50: #fffbeb;
+  --color-warn-100: #fef3c7;
+  --color-warn-500: #f59e0b;
+  --color-warn-700: #b45309;
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-200: #fecaca;
+  --color-danger-500: #ef4444;
+  --color-danger-700: #b91c1c;
+  --color-gold-400: #f0b429;
+  --color-gold-500: #d99a1b;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 30px -18px rgb(15 23 42 / 0.22);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.03), 0 26px 50px -24px rgb(6 78 59 / 0.28);
+  --shadow-glow: 0 20px 55px -22px rgb(5 150 105 / 0.45);
+  --shadow-inset: inset 0 1px 0 rgb(255 255 255 / 0.18);
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-50 font-sans text-ink-700 antialiased;
+    background-image:
+      radial-gradient(60rem 40rem at 105% -10%, rgb(16 185 129 / 0.045), transparent 60%),
+      radial-gradient(48rem 32rem at -10% 0%, rgb(4 120 87 / 0.035), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight text-ink-900;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600;
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-brand-900;
+  }
+
+  /* Scrollbars discretos */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-300) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-ink-300);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-400);
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  /* Contenedor estándar de página */
+  .container-page {
+    @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-10;
+  }
+
+  /* Tarjeta corporativa */
+  .card {
+    @apply rounded-2xl border border-ink-200/80 bg-white;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .card-hover {
+    @apply transition duration-300 ease-out;
+  }
+  .card-hover:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-brand-200);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .card-flat {
+    @apply rounded-2xl border border-ink-200/80 bg-white;
+  }
+
+  .glass {
+    background: rgb(255 255 255 / 0.72);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgb(255 255 255 / 0.6);
+  }
+
+  .glass-dark {
+    background: rgb(2 44 34 / 0.55);
+    backdrop-filter: blur(18px) saturate(130%);
+    -webkit-backdrop-filter: blur(18px) saturate(130%);
+    border: 1px solid rgb(255 255 255 / 0.12);
+  }
+
+  /* Botones */
+  .btn {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl px-5
+           text-sm font-semibold tracking-tight whitespace-nowrap transition duration-200
+           disabled:pointer-events-none disabled:opacity-50;
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.995);
+  }
+
+  .btn-primary {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl px-5
+           text-sm font-semibold tracking-tight whitespace-nowrap text-white transition duration-200
+           disabled:pointer-events-none disabled:opacity-50;
+    background-image: linear-gradient(180deg, var(--color-brand-600), var(--color-brand-800));
+    box-shadow:
+      var(--shadow-inset),
+      0 10px 22px -12px rgb(4 120 87 / 0.7);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, var(--color-brand-500), var(--color-brand-700));
+    box-shadow:
+      var(--shadow-inset),
+      0 14px 28px -12px rgb(4 120 87 / 0.75);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(1px) scale(0.995);
+  }
+
+  .btn-secondary {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl border
+           border-ink-200 bg-white px-5 text-sm font-semibold tracking-tight whitespace-nowrap
+           text-ink-700 transition duration-200 hover:border-brand-300 hover:bg-brand-50/60
+           hover:text-brand-800 disabled:pointer-events-none disabled:opacity-50;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+
+  .btn-ghost {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl px-4
+           text-sm font-semibold tracking-tight whitespace-nowrap text-ink-600 transition
+           duration-200 hover:bg-ink-100 hover:text-ink-900 disabled:pointer-events-none
+           disabled:opacity-50;
+  }
+
+  .btn-danger {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl px-5
+           text-sm font-semibold tracking-tight whitespace-nowrap text-white transition
+           duration-200 disabled:pointer-events-none disabled:opacity-50;
+    background-image: linear-gradient(180deg, #ef4444, #b91c1c);
+    box-shadow: var(--shadow-inset), 0 10px 22px -14px rgb(185 28 28 / 0.7);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background-image: linear-gradient(180deg, #dc2626, #991b1b);
+  }
+
+  .btn-light {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 rounded-xl bg-white px-5
+           text-sm font-semibold tracking-tight whitespace-nowrap text-brand-900 transition
+           duration-200 hover:bg-brand-50 disabled:pointer-events-none disabled:opacity-50;
+    box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.4);
+  }
+
+  .btn-sm {
+    @apply h-9 rounded-lg px-3.5 text-xs;
+  }
+  .btn-lg {
+    @apply h-12 rounded-xl px-6 text-[15px];
+  }
+  .btn-icon {
+    @apply h-10 w-10 shrink-0 rounded-xl px-0;
+  }
+
+  /* Campos de formulario */
+  .field {
+    @apply w-full rounded-xl border border-ink-200 bg-white px-3.5 py-2.5 text-sm text-ink-800
+           placeholder:text-ink-400 transition duration-200;
+    min-height: 2.75rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.03);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--color-ink-300);
+  }
+  .field:focus {
+    border-color: var(--color-brand-500);
+    outline: none;
+    box-shadow: 0 0 0 4px rgb(16 185 129 / 0.12);
+  }
+  .field:disabled {
+    @apply cursor-not-allowed bg-ink-50 text-ink-400;
+  }
+
+  /* Selects con chevron propio (consistencia entre navegadores) */
+  select.field {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.7rem center;
+    background-size: 0.95rem;
+  }
+  select.field:disabled {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+
+  .field-invalid {
+    @apply border-danger-500 text-ink-900;
+  }
+  .field-invalid:focus {
+    border-color: var(--color-danger-500);
+    box-shadow: 0 0 0 4px rgb(239 68 68 / 0.1);
+  }
+
+  .label {
+    @apply mb-1.5 flex items-center gap-1 text-[13px] font-semibold text-ink-700;
+  }
+
+  .hint {
+    @apply mt-1.5 text-xs leading-relaxed text-ink-400;
+  }
+
+  .hint-error {
+    @apply mt-1.5 flex items-start gap-1 text-xs font-medium leading-relaxed text-danger-700;
+  }
+
+  /* Etiquetas de estado */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold
+           leading-none tracking-wide;
+  }
+
+  .badge-brand {
+    @apply inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-[11px]
+           font-semibold leading-none tracking-wide text-brand-800
+           ring-1 ring-inset ring-brand-600/15;
+  }
+
+  .badge-warn {
+    @apply inline-flex items-center gap-1 rounded-full bg-warn-50 px-2.5 py-1 text-[11px]
+           font-semibold leading-none tracking-wide text-warn-700
+           ring-1 ring-inset ring-warn-500/20;
+  }
+
+  .badge-danger {
+    @apply inline-flex items-center gap-1 rounded-full bg-danger-50 px-2.5 py-1 text-[11px]
+           font-semibold leading-none tracking-wide text-danger-700
+           ring-1 ring-inset ring-danger-500/20;
+  }
+
+  .badge-neutral {
+    @apply inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-[11px]
+           font-semibold leading-none tracking-wide text-ink-600
+           ring-1 ring-inset ring-ink-900/5;
+  }
+
+  /* Títulos editoriales */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em]
+           text-brand-700;
+  }
+
+  .section-title {
+    @apply font-display text-[26px] font-semibold leading-tight tracking-tight text-ink-900
+           sm:text-[32px];
+  }
+
+  .section-subtitle {
+    @apply mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-500 sm:text-[15px];
+  }
+
+  /* Encabezado de página interior */
+  .page-head {
+    @apply relative overflow-hidden border-b border-ink-200/70 bg-white;
+  }
+  .page-head::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(38rem 20rem at 88% -40%, rgb(16 185 129 / 0.1), transparent 65%),
+      radial-gradient(28rem 16rem at 4% -30%, rgb(4 120 87 / 0.06), transparent 60%);
+  }
+
+  /* Tablas */
+  .data-table {
+    @apply w-full text-left text-sm;
+  }
+  .data-table thead th {
+    @apply border-b border-ink-200/80 bg-ink-50/80 px-5 py-3 text-[11px] font-bold
+           uppercase tracking-[0.12em] text-ink-500;
+  }
+  .data-table tbody td {
+    @apply border-b border-ink-100 px-5 py-4 align-middle text-ink-600;
+  }
+  .data-table tbody tr {
+    @apply transition duration-200 hover:bg-brand-50/40;
+  }
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .table-wrap {
+    @apply overflow-x-auto rounded-2xl border border-ink-200/80 bg-white;
+    box-shadow: var(--shadow-soft);
+  }
+
+  /* Patrón sutil de rejilla para superficies oscuras */
+  .surface-grid {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(80% 80% at 50% 0%, black 20%, transparent 100%);
+    -webkit-mask-image: radial-gradient(80% 80% at 50% 0%, black 20%, transparent 100%);
+  }
+
+  /* Tooltip CSS-only para botones de icono */
+  .tooltip {
+    @apply relative;
+  }
+  .tooltip::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: var(--color-ink-900);
+    color: white;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 60;
+  }
+  .tooltip:hover::after,
+  .tooltip:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Acciones fijas al pie de modales con contenido largo */
+  .modal-actions {
+    @apply sticky bottom-0 z-10 -mx-5 -mb-5 mt-2 flex flex-col-reverse gap-2 rounded-b-2xl border-t border-ink-100 bg-white/97 px-5 py-4 backdrop-blur sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:px-6;
+  }
+
+  /* Divisor con degradado */
+  .divider-fade {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-ink-200), transparent);
+  }
+}
+
+/* ============================================================
+   Animaciones
+   ============================================================ */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -600px 0;
+  }
+  100% {
+    background-position: 600px 0;
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(16 185 129 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out both;
+}
+.animate-scale-in {
+  animation: scale-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-slide-in {
+  animation: slide-in-right 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-float {
+  animation: float-soft 6s ease-in-out infinite;
+}
+.animate-pulse-ring {
+  animation: pulse-ring 2.4s ease-out infinite;
+}
+
+/* Retardos escalonados */
+.delay-1 {
+  animation-delay: 80ms;
+}
+.delay-2 {
+  animation-delay: 160ms;
+}
+.delay-3 {
+  animation-delay: 240ms;
+}
+.delay-4 {
+  animation-delay: 320ms;
+}
+.delay-5 {
+  animation-delay: 400ms;
+}
+
+/* Esqueleto de carga */
+.skeleton {
+  border-radius: 0.5rem;
+  background-color: var(--color-ink-100);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.75) 50%,
+    transparent 100%
+  );
+  background-size: 600px 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.6s infinite linear;
+}
+
+/* Contenedor de scroll sin barra visible */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Zoom suave de imagen dentro de tarjeta */
+.img-zoom img {
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.img-zoom:hover img {
+  transform: scale(1.045);
+}
+
+/* ============================================================
+   Impresión de fichas técnicas
+   ============================================================ */
+@media print {
+  body {
+    background: white !important;
+  }
+  .print-hidden {
+    display: none !important;
+  }
+  .print-full {
+    max-width: none !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+}
+
+/* ============================================================
+   Accesibilidad: movimiento reducido
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

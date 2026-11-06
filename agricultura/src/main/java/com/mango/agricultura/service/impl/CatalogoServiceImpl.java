@@ -1,0 +1,244 @@
+package com.mango.agricultura.service.impl;
+
+import com.mango.agricultura.dto.EtapaFenologicaDto;
+import com.mango.agricultura.dto.EtapaRequestDto;
+import com.mango.agricultura.dto.PlagaEnfermedadDto;
+import com.mango.agricultura.dto.PlagaRequestDto;
+import com.mango.agricultura.dto.VariedadMangoDto;
+import com.mango.agricultura.dto.VariedadRequestDto;
+import com.mango.agricultura.exception.BusinessException;
+import com.mango.agricultura.exception.ResourceNotFoundException;
+import com.mango.agricultura.mapper.ProductoMapper;
+import com.mango.agricultura.model.EtapaFenologica;
+import com.mango.agricultura.model.PlagaEnfermedad;
+import com.mango.agricultura.model.VariedadMango;
+import com.mango.agricultura.repository.EtapaFenologicaRepository;
+import com.mango.agricultura.repository.PlagaEnfermedadRepository;
+import com.mango.agricultura.repository.VariedadMangoRepository;
+import com.mango.agricultura.service.CatalogoService;
+import com.mango.agricultura.service.DominioAgronomico;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+
+/**
+ * Catálogos agronómicos. Las lecturas son públicas y las escrituras
+ * quedan restringidas por la configuración de seguridad.
+ */
+@Service
+@RequiredArgsConstructor
+public class CatalogoServiceImpl implements CatalogoService {
+
+    private final VariedadMangoRepository variedadRepository;
+    private final PlagaEnfermedadRepository plagaRepository;
+    private final EtapaFenologicaRepository etapaRepository;
+    private final ProductoMapper productoMapper;
+
+    // ---------------- Variedades ----------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<VariedadMangoDto> listarVariedades() {
+        return variedadRepository.findAll().stream().map(productoMapper::toDto).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VariedadMangoDto obtenerVariedad(Integer id) {
+        return productoMapper.toDto(buscarVariedad(id));
+    }
+
+    @Override
+    @Transactional
+    public VariedadMangoDto crearVariedad(VariedadRequestDto request) {
+        String nombre = request.getNombre().trim();
+        if (variedadRepository.existsByNombreIgnoreCase(nombre)) {
+            throw new BusinessException("Ya existe una variedad con el nombre " + nombre,
+                    HttpStatus.CONFLICT);
+        }
+        VariedadMango variedad = VariedadMango.builder().nombre(nombre).build();
+        aplicarDatos(variedad, request);
+        return productoMapper.toDto(variedadRepository.save(variedad));
+    }
+
+    @Override
+    @Transactional
+    public VariedadMangoDto actualizarVariedad(Integer id, VariedadRequestDto request) {
+        VariedadMango variedad = buscarVariedad(id);
+        String nombre = request.getNombre().trim();
+
+        if (!variedad.getNombre().equalsIgnoreCase(nombre)
+                && variedadRepository.existsByNombreIgnoreCase(nombre)) {
+            throw new BusinessException("Ya existe una variedad con el nombre " + nombre,
+                    HttpStatus.CONFLICT);
+        }
+
+        variedad.setNombre(nombre);
+        aplicarDatos(variedad, request);
+        return productoMapper.toDto(variedadRepository.save(variedad));
+    }
+
+    @Override
+    @Transactional
+    public void eliminarVariedad(Integer id) {
+        VariedadMango variedad = buscarVariedad(id);
+
+        // Regla: no se puede borrar una variedad con etapas registradas.
+        if (etapaRepository.countByVariedadId(id) > 0) {
+            throw new BusinessException(
+                    "No se puede eliminar la variedad porque tiene etapas fenológicas asociadas",
+                    HttpStatus.CONFLICT);
+        }
+        variedadRepository.delete(variedad);
+    }
+
+    // ---------------- Plagas y enfermedades ----------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PlagaEnfermedadDto> listarPlagas(String tipo) {
+        var resultado = StringUtils.hasText(tipo)
+                ? plagaRepository.findByTipoIgnoreCase(tipo.trim())
+                : plagaRepository.findAll();
+        return resultado.stream().map(productoMapper::toDto).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PlagaEnfermedadDto obtenerPlaga(Integer id) {
+        return productoMapper.toDto(buscarPlaga(id));
+    }
+
+    @Override
+    @Transactional
+    public PlagaEnfermedadDto crearPlaga(PlagaRequestDto request) {
+        String nombre = request.getNombre().trim();
+        if (plagaRepository.existsByNombreIgnoreCase(nombre)) {
+            throw new BusinessException("Ya existe una plaga o enfermedad con el nombre " + nombre,
+                    HttpStatus.CONFLICT);
+        }
+        PlagaEnfermedad plaga = PlagaEnfermedad.builder().nombre(nombre).build();
+        aplicarDatos(plaga, request);
+        return productoMapper.toDto(plagaRepository.save(plaga));
+    }
+
+    @Override
+    @Transactional
+    public PlagaEnfermedadDto actualizarPlaga(Integer id, PlagaRequestDto request) {
+        PlagaEnfermedad plaga = buscarPlaga(id);
+        String nombre = request.getNombre().trim();
+
+        if (!plaga.getNombre().equalsIgnoreCase(nombre)
+                && plagaRepository.existsByNombreIgnoreCase(nombre)) {
+            throw new BusinessException("Ya existe una plaga o enfermedad con el nombre " + nombre,
+                    HttpStatus.CONFLICT);
+        }
+
+        plaga.setNombre(nombre);
+        aplicarDatos(plaga, request);
+        return productoMapper.toDto(plagaRepository.save(plaga));
+    }
+
+    @Override
+    @Transactional
+    public void eliminarPlaga(Integer id) {
+        plagaRepository.delete(buscarPlaga(id));
+    }
+
+    // ---------------- Etapas fenológicas ----------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EtapaFenologicaDto> listarEtapas(Integer variedadId, String faseFisiologica) {
+        String fase = DominioAgronomico.normalizarFase(faseFisiologica);
+        return etapaRepository.buscarConFiltros(variedadId, fase).stream()
+                .map(productoMapper::toDto)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EtapaFenologicaDto obtenerEtapa(Integer id) {
+        return productoMapper.toDto(buscarEtapa(id));
+    }
+
+    @Override
+    @Transactional
+    public EtapaFenologicaDto crearEtapa(EtapaRequestDto request) {
+        VariedadMango variedad = buscarVariedad(request.getVariedadId());
+
+        if (etapaRepository.existsByVariedadIdAndNombreEtapaIgnoreCase(
+                variedad.getId(), request.getNombreEtapa().trim())) {
+            throw new BusinessException("La variedad ya tiene una etapa llamada "
+                    + request.getNombreEtapa(), HttpStatus.CONFLICT);
+        }
+
+        EtapaFenologica etapa = EtapaFenologica.builder().variedad(variedad).build();
+        aplicarDatos(etapa, request);
+        return productoMapper.toDto(etapaRepository.save(etapa));
+    }
+
+    @Override
+    @Transactional
+    public EtapaFenologicaDto actualizarEtapa(Integer id, EtapaRequestDto request) {
+        EtapaFenologica etapa = buscarEtapa(id);
+        etapa.setVariedad(buscarVariedad(request.getVariedadId()));
+        aplicarDatos(etapa, request);
+        return productoMapper.toDto(etapaRepository.save(etapa));
+    }
+
+    @Override
+    @Transactional
+    public void eliminarEtapa(Integer id) {
+        etapaRepository.delete(buscarEtapa(id));
+    }
+
+    // ---------------- Apoyo ----------------
+
+    private VariedadMango buscarVariedad(Integer id) {
+        return variedadRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Variedad de mango", id));
+    }
+
+    private PlagaEnfermedad buscarPlaga(Integer id) {
+        return plagaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Plaga o enfermedad", id));
+    }
+
+    private EtapaFenologica buscarEtapa(Integer id) {
+        return etapaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Etapa fenológica", id));
+    }
+
+    private void aplicarDatos(VariedadMango variedad, VariedadRequestDto request) {
+        variedad.setDescripcion(request.getDescripcion());
+        variedad.setImagenPerfil(request.getImagenPerfil());
+        variedad.setCaracteristicasClimaticas(request.getCaracteristicasClimaticas());
+        variedad.setOrigen(request.getOrigen());
+        variedad.setTemporada(request.getTemporada());
+        variedad.setDulzor(request.getDulzor());
+        variedad.setAcidez(request.getAcidez());
+        variedad.setFibra(request.getFibra());
+        variedad.setAroma(request.getAroma());
+    }
+
+    private void aplicarDatos(PlagaEnfermedad plaga, PlagaRequestDto request) {
+        plaga.setTipo(request.getTipo().trim());
+        plaga.setSintomasDescripcion(request.getSintomasDescripcion());
+        plaga.setImagenReferencia(request.getImagenReferencia());
+        plaga.setNivelRiesgo(DominioAgronomico.normalizarNivelRiesgo(request.getNivelRiesgo()));
+    }
+
+    private void aplicarDatos(EtapaFenologica etapa, EtapaRequestDto request) {
+        etapa.setNombreEtapa(request.getNombreEtapa().trim());
+        etapa.setFaseFisiologica(DominioAgronomico.normalizarFase(request.getFaseFisiologica()));
+        etapa.setDescripcion(request.getDescripcion());
+        etapa.setRecomendacionesRiego(request.getRecomendacionesRiego());
+        etapa.setOrden(request.getOrden());
+        etapa.setDiasDuracion(request.getDiasDuracion());
+    }
+}

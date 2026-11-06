@@ -1,0 +1,65 @@
+# ============================================================================
+# docker-compose.yml — entorno de desarrollo AgroCorp Mango
+#
+#   docker compose up -d
+#
+# Servicios:
+#   postgres  :5432  (usuario/clave de desarrollo)
+#   rabbitmq  :5672  consola :15672 (guest/guest por defecto del contenedor)
+#   mailpit   :8025  UI de correo de pruebas, :1025 SMTP (opcional)
+#
+# No contiene secretos de producción: todos los valores son de desarrollo y
+# se sobreescriben por variables de entorno.
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: agrocorp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: agricultura
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: p12345
+      TZ: America/Lima
+    ports:
+      - "5432:5432"
+    volumes:
+      - agrocorp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agricultura"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: agrocorp-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-agrocorp}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-agrocorp}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # consola de administración
+    volumes:
+      - agrocorp_rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    container_name: agrocorp-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"  # SMTP
+      - "8025:8025"  # UI
+    profiles: ["mail"]
+
+volumes:
+  agrocorp_pgdata:
+  agrocorp_rabbitdata:

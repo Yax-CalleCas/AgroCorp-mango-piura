@@ -1,0 +1,59 @@
+# ============================================================================
+# Raíz del monorepo AgroCorp Mango
+# ============================================================================
+
+# --- Backend (Maven / Spring Boot) ---
+agricultura/target/
+agricultura/.mvn/wrapper/maven-wrapper.jar
+agricultura/.idea/
+agricultura/*.iml
+agricultura/.classpath
+agricultura/.project
+agricultura/.settings/
+
+# --- Frontend (Angular) ---
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/out-tsc/
+
+# --- iOS (Xcode) ---
+ios-mango/**/xcuserdata/
+ios-mango/**/*.xcuserstate
+ios-mango/**/DerivedData/
+ios-mango/build/
+ios-mango/*.xcodeproj/xcshareddata/xcschemes/xcschememanagement.plist
+ios-mango/.swiftpm/
+ios-mango/**/.DS_Store
+
+# El proyecto Xcode se genera con `xcodegen generate` desde project.yml.
+# Se ignora para evitar conflictos de merge entre alumnos.
+ios-mango/MangoApp.xcodeproj/
+
+# --- Entorno y secretos (NUNCA subir) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+*.keystore
+application-local.yaml
+application-local.yml
+
+# --- Logs y temporales ---
+*.log
+logs/
+*.tmp
+*.bak
+*.orig
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- IDEs ---
+.vscode/
+.idea/
+*.swp
