@@ -79,18 +79,29 @@ public class DataSeeder implements CommandLineRunner {
     // ------------------------------------------------------------------
 
     private void sembrarUsuarios() {
+        String passwordDemo = passwordDemo();
         crearUsuarioSiNoExiste("Administrador Piura", "admin@agrocorp.com",
-                "<REDACTED>", "999000111", "ADMIN");
+                passwordDemo, "999000111", "ADMIN");
         crearUsuarioSiNoExiste("Cajero Piura", "cajero@agrocorp.com",
-                "<REDACTED>", "999000112", "CAJERO");
+                passwordDemo, "999000112", "CAJERO");
         crearUsuarioSiNoExiste("Ing. Agrónomo Piura", "agronomo@agrocorp.com",
-                "<REDACTED>", "999000222", "AGRONOMO");
+                passwordDemo, "999000222", "AGRONOMO");
         crearUsuarioSiNoExiste("Productor Local Sullana", "cliente@agrocorp.com",
-                "<REDACTED>", "999000333", "CLIENTE");
+                passwordDemo, "999000333", "CLIENTE");
         crearUsuarioSiNoExiste("María Torres", "maria@agrocorp.com",
-                "<REDACTED>", "999000444", "CLIENTE");
+                passwordDemo, "999000444", "CLIENTE");
         crearUsuarioSiNoExiste("Juan Quispe", "juan@agrocorp.com",
-                "<REDACTED>", "999000555", "CLIENTE");
+                passwordDemo, "999000555", "CLIENTE");
+    }
+
+    /** Contraseña de los usuarios demo: solo por entorno, nunca en el código. */
+    private static String passwordDemo() {
+        String value = System.getenv("DEMO_PASSWORD");
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(
+                    "Define DEMO_PASSWORD para sembrar los usuarios demo, o desactiva app.seed.enabled.");
+        }
+        return value;
     }
 
     private void crearUsuarioSiNoExiste(String nombre, String email, String password,

@@ -50,19 +50,20 @@ En el perfil `prod` la aplicación **falla al arrancar** si falta un secreto
 ## 2. Usuarios demo
 
 Creados por `DataSeeder` solo si `app.seed.enabled=true` (por defecto en dev,
-desactivado en prod). **Las contraseñas no se escriben en los logs.**
+desactivado en prod). La contraseña se toma de la variable de entorno
+`DEMO_PASSWORD`; **no se escribe en el repositorio ni en los logs**.
 
-| Email | Rol | Contraseña (solo desarrollo) |
-|---|---|---|
-| `admin@agrocorp.com` | ADMIN | `<REDACTED>` |
-| `cajero@agrocorp.com` | CAJERO | `<REDACTED>` |
-| `agronomo@agrocorp.com` | AGRONOMO | `<REDACTED>` |
-| `cliente@agrocorp.com` | CLIENTE | `<REDACTED>` |
-| `maria@agrocorp.com` | CLIENTE | `<REDACTED>` |
-| `juan@agrocorp.com` | CLIENTE | `<REDACTED>` |
+| Email | Rol |
+|---|---|
+| `admin@agrocorp.com` | ADMIN |
+| `cajero@agrocorp.com` | CAJERO |
+| `agronomo@agrocorp.com` | AGRONOMO |
+| `cliente@agrocorp.com` | CLIENTE |
+| `maria@agrocorp.com` | CLIENTE |
+| `juan@agrocorp.com` | CLIENTE |
 
-> **BR-A15:** cámbialas antes de cualquier despliegue. El seeder es idempotente:
-> si el email ya existe no lo modifica.
+> **BR-A15:** define `DEMO_PASSWORD` en cada entorno y no la reutilices entre
+> proyectos. El seeder es idempotente: si el email ya existe no lo modifica.
 
 ---
 
@@ -207,14 +208,16 @@ caído.
 
 ```bash
 BASE=http://localhost:8081/api
+# Contraseña de los usuarios demo: variable de entorno, nunca en el README
+DEMO_PASSWORD="<tu-contraseña-local>"
 
 # Login admin
 TOKEN=$(curl -s -X POST $BASE/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"admin@agrocorp.com","password":"<REDACTED>"}' | jq -r .accessToken)
+  -d "{\"email\":\"admin@agrocorp.com\",\"password\":\"$DEMO_PASSWORD\"}" | jq -r .accessToken)
 
 # Login cliente
 CTOKEN=$(curl -s -X POST $BASE/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"cliente@agrocorp.com","password":"<REDACTED>"}' | jq -r .accessToken)
+  -d "{\"email\":\"cliente@agrocorp.com\",\"password\":\"$DEMO_PASSWORD\"}" | jq -r .accessToken)
 
 # BR-P01: modalidad inválida -> 400
 curl -s -X POST $BASE/pedidos/1/pago/intencion -H "Authorization: Bearer $CTOKEN" \

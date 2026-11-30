@@ -219,7 +219,7 @@ xcodebuild -scheme MangoApp -destination 'platform=iOS Simulator,name=iPhone 13'
 
 ## 8. Demo para la sustentación
 
-1. Login con `cliente@agrocorp.com` / `<REDACTED>`.
+1. Login con `cliente@agrocorp.com` y la contraseña del entorno (`DEMO_PASSWORD`).
 2. Catálogo → buscar "Mancozeb" → ficha técnica (dosis, plagas que controla).
 3. Agregar 2 presentaciones → confirmar pedido.
 4. Elegir **Transferencia QR** → mostrar el QR y el countdown.

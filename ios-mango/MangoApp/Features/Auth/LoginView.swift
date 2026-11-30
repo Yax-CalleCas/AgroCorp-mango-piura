@@ -70,7 +70,7 @@ struct LoginView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
 
-                    Text("Demo: cliente@agrocorp.com · <REDACTED>")
+                    Text("Demo: cliente@agrocorp.com")
                         .font(.system(size: 11))
                         .foregroundStyle(Tema.textoSecundario)
                 }

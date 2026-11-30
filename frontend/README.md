@@ -69,13 +69,15 @@ src/app/
 
 ## Cuentas de prueba
 
-| Rol | Email | Contraseña |
-|---|---|---|
-| ADMIN | admin@agrocorp.com | <REDACTED> |
-| CLIENTE | cliente@agrocorp.com | <REDACTED> |
+| Rol | Email |
+|---|---|
+| ADMIN | admin@agrocorp.com |
+| CLIENTE | cliente@agrocorp.com |
 
-> El usuario admin debe tener el rol ADMIN en la base. Si se registra desde la UI,
-> nace como CLIENTE; cámbialo con `UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE nombre='ADMIN') WHERE email='...';`
+> La contraseña se define con `DEMO_PASSWORD` en el entorno: no está en el
+> repositorio. El usuario admin debe tener el rol ADMIN en la base. Si se
+> registra desde la UI, nace como CLIENTE; cámbialo con
+> `UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE nombre='ADMIN') WHERE email='...';`
 
 ## Restricciones respetadas
 
