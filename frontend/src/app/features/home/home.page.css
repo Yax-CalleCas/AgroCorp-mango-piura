@@ -1,0 +1,1102 @@
+/* ==========================================================================
+   Inicio · AgroCorp Piura
+   Hoja de estilos del componente HomePage (view encapsulation de Angular).
+   Paleta editorial: hoja, mango, pulpa y rubor sobre papel crema.
+   ========================================================================== */
+
+:host {
+  /* Paleta */
+  --hoja: #17382a;
+  --hoja-media: #2b5541;
+  --mango: #f2a51a;
+  --mango-oscuro: #b97a08;
+  /** Mango legible para textos pequeños (contraste AA sobre crema/blanco) */
+  --mango-texto: #b45309;
+  --mango-claro: #ffb733;
+  --pulpa: #ffe2a1;
+  --rubor: #b8442c;
+  --crema: #fbfcf8;
+  --hueso: #f4f1e7;
+  --tinta: #2c4034;
+  --tinta-suave: #5f7166;
+  --linea: rgb(23 56 42 / 0.14);
+
+  /* Tipografía y medidas — Sora (títulos) + Inter (cuerpo), igual que el resto de la app;
+     la serif queda solo para la palabra de acento en cursiva */
+  --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --display: 'Sora', 'Inter', system-ui, sans-serif;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radio-boton: 0.875rem;
+  --radio-m: 1.25rem;
+  --radio-g: 1.75rem;
+  --ancho: 82.5rem;
+  --borde: clamp(1.25rem, 4vw, 3rem);
+
+  display: block;
+  overflow-x: clip;
+  background: var(--crema);
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-weight: 400;
+}
+
+:host :focus-visible {
+  outline: 2px solid var(--mango-oscuro);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Utilidades compartidas del home
+   -------------------------------------------------------------------------- */
+
+.contenedor {
+  width: 100%;
+  max-width: calc(var(--ancho) + var(--borde) * 2);
+  margin-inline: auto;
+  padding-inline: var(--borde);
+}
+
+.seccion {
+  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  color: var(--mango-texto);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.etiqueta__punto {
+  display: block;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--mango);
+}
+
+.etiqueta--clara {
+  color: var(--mango);
+}
+
+.titulo {
+  margin-top: 1rem;
+  color: var(--hoja);
+  font-family: var(--display);
+  font-size: clamp(2.05rem, 3.4vw, 2.8rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.titulo em {
+  color: var(--mango-oscuro);
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+}
+
+.subtitulo {
+  max-width: 38rem;
+  margin-top: 1rem;
+  color: var(--tinta-suave);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.encabezado__texto {
+  max-width: 37rem;
+}
+
+.boton {
+  display: inline-flex;
+  height: 3.1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline: 1.7rem;
+  border: 1px solid transparent;
+  border-radius: var(--radio-boton);
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s,
+    transform 0.25s,
+    box-shadow 0.25s;
+}
+
+.boton:hover {
+  transform: translateY(-2px);
+}
+
+.boton:active {
+  transform: translateY(1px);
+}
+
+.boton--solido {
+  background: var(--hoja);
+  color: #fff;
+  box-shadow: 0 14px 30px -18px rgb(23 56 42 / 0.75);
+}
+
+.boton--solido:hover {
+  background: var(--hoja-media);
+}
+
+.boton--contorno {
+  border-color: var(--linea);
+  color: var(--hoja);
+  background: transparent;
+}
+
+.boton--contorno:hover {
+  border-color: var(--hoja);
+  background: rgb(23 56 42 / 0.05);
+}
+
+.boton--mango {
+  background: var(--mango);
+  color: var(--hoja);
+}
+
+.boton--mango:hover {
+  background: var(--mango-claro);
+}
+
+.boton--fantasma {
+  border-color: rgb(255 255 255 / 0.3);
+  color: #fff;
+}
+
+.boton--fantasma:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--hoja-media);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition:
+    gap 0.25s,
+    color 0.25s;
+}
+
+.enlace:hover {
+  gap: 0.7rem;
+  color: var(--mango-texto);
+}
+
+/* --------------------------------------------------------------------------
+   Hero · portada a sangre completa
+   -------------------------------------------------------------------------- */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: clamp(31rem, 68vh, 43rem);
+  padding-block: clamp(3.25rem, 6.5vw, 5.5rem) clamp(1.5rem, 3vw, 2.5rem);
+  overflow: hidden;
+  border-radius: 0 0 var(--radio-g) var(--radio-g);
+  background: var(--hoja);
+  isolation: isolate;
+}
+
+.hero__img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+}
+
+.hero__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 62% 68% at 50% 44%, rgb(6 20 13 / 0.48), transparent 80%),
+    linear-gradient(
+      180deg,
+      rgb(6 20 13 / 0.58) 0%,
+      rgb(6 20 13 / 0.32) 38%,
+      rgb(6 20 13 / 0.85) 100%
+    );
+}
+
+.hero__contenido {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.hero__contenido > .etiqueta {
+  padding: 0.48rem 0.95rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 999px;
+  background: rgb(6 20 13 / 0.38);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--pulpa);
+  letter-spacing: 0.18em;
+}
+
+.hero__titulo {
+  max-width: 20ch;
+  margin-top: 1.2rem;
+  color: #fff;
+  font-family: var(--display);
+  font-size: clamp(2.6rem, 5.6vw, 4.35rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  text-shadow:
+    0 2px 6px rgb(4 15 10 / 0.3),
+    0 8px 44px rgb(4 15 10 / 0.55);
+  text-wrap: balance;
+}
+
+.hero__titulo-acento {
+  display: block;
+  color: var(--pulpa);
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.hero__entradilla {
+  max-width: 38rem;
+  margin-top: 1.25rem;
+  color: rgb(255 255 255 / 0.9);
+  font-size: clamp(1.02rem, 1.3vw, 1.12rem);
+  line-height: 1.75;
+  text-shadow: 0 1px 18px rgb(6 20 13 / 0.35);
+  text-wrap: pretty;
+}
+
+/* Buscador del hero: lleva el término a /insumos?q= */
+.hero__buscador {
+  display: flex;
+  width: min(100%, 34rem);
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.6rem;
+  padding: 0.35rem 0.35rem 0.35rem 1rem;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: var(--radio-boton);
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: 0 18px 38px -18px rgb(6 20 13 / 0.8);
+}
+
+.hero__buscador-icono {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--hoja-media);
+}
+
+.hero__buscador input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--hoja);
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.hero__buscador input::placeholder {
+  color: var(--tinta-suave);
+}
+
+.hero__buscador-boton {
+  flex-shrink: 0;
+  height: 2.6rem;
+  padding-inline: 1.3rem;
+  border: 0;
+  border-radius: calc(var(--radio-boton) - 0.2rem);
+  background: var(--mango);
+  color: var(--hoja);
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.hero__buscador-boton:hover {
+  background: var(--mango-claro);
+}
+
+.hero__rapidos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero__rapido {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.25s;
+}
+
+.hero__rapido:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.hero__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.9rem;
+}
+
+.hero__acciones .boton {
+  height: 3.15rem;
+  padding-inline: 1.8rem;
+}
+
+.hero__acciones .boton--mango {
+  box-shadow: 0 18px 38px -18px rgb(6 20 13 / 0.8);
+}
+
+.hero__acciones .boton--fantasma {
+  background: rgb(255 255 255 / 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Beneficios de compra bajo el CTA */
+.hero__beneficios {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem 1.5rem;
+  margin: 1.7rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 0.78rem;
+}
+
+.hero__beneficios li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.hero__beneficios app-icon {
+  color: var(--mango);
+}
+
+@media (max-width: 719px) {
+  .hero {
+    min-height: 34rem;
+    padding-top: 3.25rem;
+  }
+
+  .hero__img {
+    object-position: 34% 55%;
+  }
+
+  .hero__contenido > .etiqueta {
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+  }
+
+  .hero__titulo {
+    max-width: 15ch;
+    font-size: clamp(2.3rem, 9.5vw, 2.9rem);
+    line-height: 1.02;
+  }
+
+  .hero__entradilla {
+    font-size: 0.98rem;
+    line-height: 1.7;
+  }
+
+  .hero__beneficios {
+    gap: 0.5rem 1rem;
+    font-size: 0.74rem;
+  }
+
+  .hero__acciones .boton {
+    width: 100%;
+    max-width: 20rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero__img {
+    animation: hero-zoom 24s ease-out both;
+  }
+
+  @keyframes hero-zoom {
+    from {
+      transform: scale(1.06);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Franja de datos reales (conteos del backend, sin cifras inventadas)
+   -------------------------------------------------------------------------- */
+
+.datos {
+  border-bottom: 1px solid var(--linea);
+  background: #fff;
+}
+
+.datos__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0;
+  padding-block: 1.75rem;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .datos__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.datos__valor {
+  color: var(--hoja);
+  font-family: var(--display);
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.datos__etiqueta {
+  margin-top: 0.35rem;
+  color: var(--tinta-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* --------------------------------------------------------------------------
+   Ciclo + insumos
+   -------------------------------------------------------------------------- */
+
+.etapas-insumos {
+  background: linear-gradient(180deg, var(--crema) 0%, #fffdf6 100%);
+}
+
+.selector-wrap {
+  position: relative;
+  margin-top: 2.5rem;
+}
+
+.selector {
+  display: flex;
+  gap: 0.6rem;
+  padding-bottom: 0.35rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+/* Pista visual de que el selector sigue hacia la derecha (solo pantallas estrechas) */
+@media (max-width: 767px) {
+  .selector-wrap::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: 2.75rem;
+    background: linear-gradient(to right, rgb(251 252 248 / 0), var(--crema));
+    border-radius: 0 var(--radio-m) var(--radio-m) 0;
+    pointer-events: none;
+  }
+}
+
+.selector::-webkit-scrollbar {
+  display: none;
+}
+
+.selector__tab {
+  display: flex;
+  min-width: 8.5rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-m);
+  background: #fff;
+  color: var(--tinta);
+  font-family: var(--sans);
+  text-align: center;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.selector__tab:hover {
+  transform: translateY(-2px);
+  border-color: rgb(23 56 42 / 0.3);
+}
+
+.selector__tab--activo {
+  border-color: var(--hoja);
+  background: var(--hoja);
+  color: #fff;
+  box-shadow: 0 18px 32px -22px rgb(23 56 42 / 0.7);
+}
+
+.selector__icono {
+  display: inline-flex;
+  width: 2.2rem;
+  height: 2.2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--pulpa);
+  color: var(--hoja);
+  transition: background-color 0.25s ease;
+}
+
+.selector__tab--activo .selector__icono {
+  background: var(--mango);
+}
+
+.selector__nombre {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.selector__meses {
+  color: var(--tinta-suave);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.selector__tab--activo .selector__meses {
+  color: rgb(255 255 255 / 0.65);
+}
+
+.etapa-activa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 1.25rem;
+  padding: 1.35rem 1.5rem;
+  border-radius: var(--radio-m);
+  background: var(--hueso);
+}
+
+.etapa-activa__eyebrow {
+  color: var(--mango-texto);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.etapa-activa__titulo {
+  margin-top: 0.3rem;
+  color: var(--hoja);
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.etapa-activa__texto {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 52rem;
+  margin-top: 0.35rem;
+  color: var(--tinta-suave);
+  font-size: 0.92rem;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.etapa-activa .enlace {
+  margin-top: 0.9rem;
+}
+
+.etapa-activa__texto-col {
+  min-width: 0;
+  flex: 1;
+}
+
+.etapa-activa__foto {
+  position: relative;
+  width: min(100%, 17rem);
+  min-height: 11rem;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radio-m);
+  background: var(--pulpa);
+  flex-shrink: 0;
+}
+
+.etapa-activa__foto app-imagen {
+  display: block;
+}
+
+.etapa-activa__pie {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 1.4rem 0.9rem 0.6rem;
+  background: linear-gradient(to top, rgb(8 22 15 / 0.72), transparent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sanidad__foto {
+  display: block;
+  margin-bottom: 1.1rem;
+  overflow: hidden;
+  border-radius: calc(var(--radio-m) - 0.35rem);
+}
+
+.etapa-productos__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 2.25rem;
+}
+
+.etapa-productos__titulo {
+  color: var(--hoja);
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.etapas__vacio {
+  margin-top: 2.5rem;
+}
+
+/* --------------------------------------------------------------------------
+   Grilla de productos
+   -------------------------------------------------------------------------- */
+
+.destacados__grid {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.destacados__grid app-product-card {
+  display: block;
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .destacados__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .destacados__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Sanidad del cultivo
+   -------------------------------------------------------------------------- */
+
+/* Superficie blanca para separar el ciclo (crema) de la galería (cálido) */
+#sanidad {
+  background: #fff;
+  border-block: 1px solid var(--linea);
+}
+
+.sanidad__grid {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 2.75rem;
+}
+
+.sanidad__tarjeta {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-m);
+  background: #fff;
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.sanidad__tarjeta:hover {
+  transform: translateY(-4px);
+  border-color: rgb(23 56 42 / 0.24);
+  box-shadow: 0 24px 44px -30px rgb(23 56 42 / 0.4);
+}
+
+.sanidad__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sanidad__icono {
+  display: inline-flex;
+  width: 2.4rem;
+  height: 2.4rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--pulpa);
+  color: var(--hoja);
+}
+
+.sanidad__tipo {
+  margin-top: 1.1rem;
+  color: var(--tinta-suave);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.sanidad__riesgo {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.sanidad__riesgo[data-riesgo='alto'] {
+  background: rgb(184 68 44 / 0.12);
+  color: var(--rubor);
+}
+
+.sanidad__riesgo[data-riesgo='medio'] {
+  background: rgb(242 165 26 / 0.18);
+  color: var(--mango-texto);
+}
+
+.sanidad__riesgo[data-riesgo='bajo'] {
+  background: rgb(43 85 65 / 0.1);
+  color: var(--hoja-media);
+}
+
+.sanidad__nombre {
+  margin-top: 0.35rem;
+  color: var(--hoja);
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.sanidad__sintomas {
+  display: -webkit-box;
+  flex: 1;
+  overflow: hidden;
+  margin-top: 0.55rem;
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sanidad__tarjeta .enlace {
+  margin-top: 1.15rem;
+}
+
+.sanidad__vacio {
+  margin-top: 2.5rem;
+}
+
+@media (min-width: 640px) {
+  .sanidad__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .sanidad__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Franja de variedades (galería)
+   -------------------------------------------------------------------------- */
+
+.franja-galeria {
+  background: linear-gradient(180deg, #fff5dd 0%, var(--crema) 85%);
+}
+
+/* --------------------------------------------------------------------------
+   Llamado final
+   -------------------------------------------------------------------------- */
+
+.cta {
+  padding-bottom: clamp(3.5rem, 8vw, 6rem);
+}
+
+.cta__panel {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2.5rem;
+  overflow: hidden;
+  padding: clamp(2.25rem, 5vw, 4rem);
+  border-radius: 11rem 2.5rem 2.5rem 2.5rem;
+  background: var(--hoja);
+  color: #fff;
+}
+
+.cta__decor {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 82% 8%, rgb(242 165 26 / 0.22), transparent 46%),
+    radial-gradient(circle at 8% 96%, rgb(184 68 44 / 0.18), transparent 42%);
+  pointer-events: none;
+}
+
+.cta__texto,
+.cta__acciones {
+  position: relative;
+}
+
+.cta__texto {
+  max-width: 35rem;
+}
+
+.cta__titulo {
+  margin-top: 0.9rem;
+  color: #fff;
+  font-family: var(--display);
+  font-size: clamp(2.1rem, 4vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.cta__entradilla {
+  max-width: 32rem;
+  margin-top: 1.05rem;
+  color: rgb(255 255 255 / 0.7);
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+.cta__enlace {
+  color: var(--mango);
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+
+.cta__enlace:hover {
+  color: #ffd27a;
+}
+
+.cta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.nota-fuente {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 60rem;
+  margin: 1.25rem auto 0;
+  color: var(--tinta-suave);
+  font-size: 0.66rem;
+  line-height: 1.6;
+}
+
+.nota-fuente app-icon {
+  margin-top: 0.1rem;
+  color: var(--mango-oscuro);
+}
+
+@media (max-width: 640px) {
+  .cta__panel {
+    border-radius: 5rem 1.5rem 1.5rem 1.5rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Barra de acciones fija (solo móvil) · Comprar insumos + Asesoría
+   -------------------------------------------------------------------------- */
+
+.barra-movil {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .barra-movil {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    gap: 0.5rem;
+    /* margen derecho para no tapar el botón de contacto flotante */
+    padding: 0.6rem 4.75rem calc(0.6rem + env(safe-area-inset-bottom)) 1rem;
+    border-top: 1px solid var(--linea);
+    background: rgb(255 255 255 / 0.94);
+    box-shadow: 0 -14px 30px -24px rgb(23 56 42 / 0.7);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .barra-movil__accion {
+    display: inline-flex;
+    min-height: 2.9rem;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--linea);
+    border-radius: var(--radio-boton);
+    background: #fff;
+    color: var(--hoja);
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition:
+      background-color 0.25s,
+      transform 0.25s;
+  }
+
+  .barra-movil__accion:active {
+    transform: translateY(1px);
+  }
+
+  .barra-movil__accion--primaria {
+    border-color: var(--mango);
+    background: var(--mango);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Legibilidad y objetivos táctiles en móvil (mínimo 44 px / 12 px)
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 639px) {
+  .hero__buscador-boton {
+    height: 2.75rem;
+  }
+
+  .hero__rapido {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.95rem;
+  }
+
+  .enlace {
+    min-height: 2.75rem;
+    padding-block: 0.6rem;
+  }
+
+  .sanidad__riesgo,
+  .selector__meses,
+  .etapa-activa__eyebrow,
+  .etapa-activa__pie,
+  .nota-fuente {
+    font-size: 0.75rem;
+  }
+
+  .boton {
+    min-height: 2.9rem;
+  }
+
+  .cta__acciones {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .cta__acciones .boton {
+    width: 100%;
+  }
+}

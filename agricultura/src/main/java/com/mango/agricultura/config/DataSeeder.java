@@ -144,38 +144,38 @@ public class DataSeeder implements CommandLineRunner {
                 "Piura, Perú", "Noviembre - Enero", 5, 2, 3, 5);
 
         // --- Etapas fenológicas de Kent (ciclo adaptado a la costa norte) ---
-        crearEtapa(kent, "Brotación", "ENERGIA_BALANCE", 1, 30,
+        crearEtapa(kent, "BROTACION", "Brotación", "ENERGIA_BALANCE", 1, 30,
                 "Emisión de brotes vegetativos nuevos tras la poda de postcosecha en los campos de Piura.",
                 "Riegos ligeros y frecuentes; monitoreo constante de brotes tiernos.");
-        crearEtapa(kent, "Floración", "ESTRES_NECESARIO", 2, 45,
+        crearEtapa(kent, "INDUCCION_FLORAL", "Floración", "ESTRES_NECESARIO", 2, 45,
                 "Inducción floral aprovechando las bajas temperaturas nocturnas características del invierno piurano.",
                 "Suspender el riego gradualmente (estrés hídrico controlado); reanudar al cuajado.");
-        crearEtapa(kent, "Cuajado de fruto", "ENERGIA_BALANCE", 3, 40,
+        crearEtapa(kent, "CUAJADO", "Cuajado de fruto", "ENERGIA_BALANCE", 3, 40,
                 "Fijación y crecimiento inicial del fruto bajo radiación solar intensa.",
                 "Riego constante y soporte nutricional con boro y calcio para asegurar la retención.");
-        crearEtapa(kent, "Desarrollo de fruto", "ENERGIA_BALANCE", 4, 60,
+        crearEtapa(kent, "DESARROLLO_FRUTO", "Desarrollo de fruto", "ENERGIA_BALANCE", 4, 60,
                 "Llenado masivo del fruto y acumulación de azúcares antes de la campaña de exportación.",
                 "Riegos tecnificados regulares; aplicación de potasio foliar y edáfico cada 15 días.");
-        crearEtapa(kent, "Maduración y cosecha", "ENERGIA_BALANCE", 5, 30,
+        crearEtapa(kent, "MADURACION_COSECHA", "Maduración y cosecha", "ENERGIA_BALANCE", 5, 30,
                 "Madurez fisiológica óptima para el empaque y cadena de frío en Piura.",
                 "Reducir humedad en el suelo días antes de la cosecha para elevar grados Brix.");
 
         // --- Etapas de Edward ---
-        crearEtapa(edward, "Floración", "ESTRES_NECESARIO", 1, 40,
+        crearEtapa(edward, "INDUCCION_FLORAL", "Floración", "ESTRES_NECESARIO", 1, 40,
                 "Inducción floral temprana en condiciones de la costa norte.",
                 "Control riguroso del suministro hídrico.");
-        crearEtapa(edward, "Cuajado de fruto", "ENERGIA_BALANCE", 2, 45,
+        crearEtapa(edward, "CUAJADO", "Cuajado de fruto", "ENERGIA_BALANCE", 2, 45,
                 "Fijación y desarrollo inicial de frutos.",
                 "Mantener humedad adecuada sin encharcamientos.");
-        crearEtapa(edward, "Desarrollo de fruto", "ENERGIA_BALANCE", 3, 55,
+        crearEtapa(edward, "DESARROLLO_FRUTO", "Desarrollo de fruto", "ENERGIA_BALANCE", 3, 55,
                 "Crecimiento final y preparación para cosecha.",
                 "Aplicación de nutrientes y riego controlado.");
 
         // --- Etapas de Haden ---
-        crearEtapa(haden, "Floración", "ESTRES_NECESARIO", 1, 42,
+        crearEtapa(haden, "FLORACION", "Floración", "ESTRES_NECESARIO", 1, 42,
                 "Floración principal de Haden en valles piuranos.",
                 "Estrés hídrico regulado para favorecer panículas uniformes.");
-        crearEtapa(haden, "Desarrollo de fruto", "ENERGIA_BALANCE", 2, 65,
+        crearEtapa(haden, "DESARROLLO_FRUTO", "Desarrollo de fruto", "ENERGIA_BALANCE", 2, 65,
                 "Llenado y toma de coloración roja típica de la variedad.",
                 "Riego constante y manejo de luz para la coloración externa.");
 
@@ -286,10 +286,12 @@ public class DataSeeder implements CommandLineRunner {
                 .build());
     }
 
-    private EtapaFenologica crearEtapa(VariedadMango variedad, String nombre, String fase,
-                                       int orden, int dias, String descripcion, String riego) {
+    private EtapaFenologica crearEtapa(VariedadMango variedad, String codigo, String nombre,
+                                       String fase, int orden, int dias, String descripcion,
+                                       String riego) {
         return etapaRepository.save(EtapaFenologica.builder()
                 .variedad(variedad)
+                .codigo(codigo)
                 .nombreEtapa(nombre)
                 .faseFisiologica(fase)
                 .orden(orden)

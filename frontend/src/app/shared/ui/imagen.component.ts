@@ -8,11 +8,12 @@ import { Component, effect, input, signal } from '@angular/core';
   standalone: true,
   template: `
     <div
-      class="group/img relative overflow-hidden bg-ink-100"
+      class="group/img relative overflow-hidden"
+      [class.bg-ink-100]="esqueleto()"
       [class]="contenedor()"
       [class.img-zoom]="zoom()"
     >
-      @if (!errorCarga() && !cargada()) {
+      @if (!errorCarga() && !cargada() && esqueleto()) {
         <div class="absolute inset-0 skeleton" aria-hidden="true"></div>
       }
 
@@ -57,6 +58,8 @@ export class ImagenComponent {
   readonly zoom = input(true);
   /** Marca la imagen como prioritaria (LCP) y evita la carga diferida. */
   readonly prioridad = input(false);
+  /** Muestra un esqueleto mientras la imagen carga. */
+  readonly esqueleto = input(true);
 
   readonly errorCarga = signal(false);
   readonly cargada = signal(false);

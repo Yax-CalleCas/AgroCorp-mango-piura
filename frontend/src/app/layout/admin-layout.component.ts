@@ -198,7 +198,7 @@ interface EnlaceAdmin {
 
         <footer class="border-t border-ink-200/70 bg-white px-6 py-4 text-[11px] text-ink-400">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span>AgroCorp Mango Platform · Consola de administración</span>
+            <span>AgroCorp Piura · Consola de administración</span>
             <span>Piura, Perú · {{ anio }}</span>
           </div>
         </footer>

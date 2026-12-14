@@ -1,17 +1,26 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { NavbarComponent } from './navbar.component';
-import { FooterComponent } from './footer.component';
+import { SiteHeaderComponent } from './site-header.component';
+import { FloatingContactComponent } from './floating-contact.component';
+import { AppFooterComponent } from './footer.component';
 import { ToastHostComponent } from '../shared/ui/toast-host.component';
 import { ConfirmHostComponent } from '../shared/ui/confirm-host.component';
 
 /**
- * Shell de la aplicación: navbar fija, contenido, footer y hosts globales.
+ * Shell de la aplicación: header fijo, contenido, footer, contacto flotante
+ * y hosts globales de notificaciones y confirmaciones.
  */
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, ToastHostComponent, ConfirmHostComponent],
+  imports: [
+    RouterOutlet,
+    SiteHeaderComponent,
+    FloatingContactComponent,
+    AppFooterComponent,
+    ToastHostComponent,
+    ConfirmHostComponent,
+  ],
   template: `
     <div class="flex min-h-screen flex-col">
       <a
@@ -20,11 +29,12 @@ import { ConfirmHostComponent } from '../shared/ui/confirm-host.component';
       >
         Saltar al contenido
       </a>
-      <app-navbar />
+      <app-site-header />
       <main id="contenido" class="flex-1">
         <router-outlet />
       </main>
       <app-footer />
+      <app-floating-contact />
       <app-toast-host />
       <app-confirm-host />
     </div>

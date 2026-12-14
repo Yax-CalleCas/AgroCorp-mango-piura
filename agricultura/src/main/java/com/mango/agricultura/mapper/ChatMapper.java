@@ -19,6 +19,10 @@ public class ChatMapper {
                 .clienteId(historial.getCliente() != null ? historial.getCliente().getId() : null)
                 .mensajeUsuario(historial.getMensajeUsuario())
                 .respuestaIa(historial.getRespuestaIa())
+                .fuente(historial.getFuente())
+                .temaDetectado(historial.getTemaDetectado())
+                .confianza(historial.getConfianza())
+                .cita(historial.getCita())
                 .tokenConsumo(historial.getTokenConsumo())
                 .fechaConsulta(historial.getFechaConsulta())
                 .build();

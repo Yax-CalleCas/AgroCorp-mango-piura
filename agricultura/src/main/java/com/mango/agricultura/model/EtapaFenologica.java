@@ -25,6 +25,10 @@ public class EtapaFenologica {
     @Column(name = "nombre_etapa", nullable = false, length = 100)
     private String nombreEtapa;
 
+    /** Código operativo estable (BR-FLO01), ej. BROTACION, FLORACION. Anulable en etapas legadas. */
+    @Column(length = 40)
+    private String codigo;
+
     @Column(name = "fase_fisiologica", nullable = false, length = 50)
     private String faseFisiologica; // 'ESTRES_NECESARIO' o 'ENERGIA_BALANCE'
 

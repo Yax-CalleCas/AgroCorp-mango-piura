@@ -153,6 +153,8 @@ public class ChatbotServiceImpl implements ChatbotService {
                 .respuesta(texto.toString().trim())
                 .fuente("BD_PREDEFINIDA")
                 .temaDetectado(coincidencia.getNombre())
+                .confianza(1.0)
+                .cita("Base AgroCorp — " + coincidencia.getNombre())
                 .productos(recomendados)
                 .tokensConsumidos(0)
                 .fechaConsulta(LocalDateTime.now())
@@ -279,6 +281,7 @@ public class ChatbotServiceImpl implements ChatbotService {
         return ChatResponseDto.builder()
                 .respuesta(texto.toString().trim())
                 .fuente("FALLBACK_GUIADO")
+                .confianza(0.0)
                 .tokensConsumidos(0)
                 .fechaConsulta(LocalDateTime.now())
                 .build();
@@ -302,6 +305,10 @@ public class ChatbotServiceImpl implements ChatbotService {
                 .cliente(usuario)
                 .mensajeUsuario(mensaje)
                 .respuestaIa(respuesta.getRespuesta())
+                .fuente(respuesta.getFuente())
+                .temaDetectado(respuesta.getTemaDetectado())
+                .confianza(respuesta.getConfianza())
+                .cita(respuesta.getCita())
                 .tokenConsumo(respuesta.getTokensConsumidos() == null ? 0 : respuesta.getTokensConsumidos())
                 .build();
 

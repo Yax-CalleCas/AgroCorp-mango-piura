@@ -1,16 +1,22 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductoService, CatalogoService } from '../../core/services/producto.service';
 import { CarritoService } from '../../core/services/carrito.service';
 import { ImagenService } from '../../core/services/imagen.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ProductoQuimico, PlagaEnfermedad } from '../../core/models/api.models';
 import { EtapaService } from '../../core/services/variedad.service';
+import {
+  categoriasDeAplicacion,
+  etiquetaAplicacion,
+  etiquetaCategoria,
+} from '../../core/config/catalogo.config';
 import { SolesPipe } from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { ImagenComponent } from '../../shared/ui/imagen.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { PageHeadComponent } from '../../shared/ui/page-head.component';
+import { ProductCardComponent } from '../../shared/ui/product-card.component';
 
 /**
  * Catálogo de insumos con filtros, orden y galería de imágenes.
@@ -21,11 +27,10 @@ import { PageHeadComponent } from '../../shared/ui/page-head.component';
   standalone: true,
   imports: [
     RouterLink,
-    SolesPipe,
     EmptyStateComponent,
-    ImagenComponent,
     IconComponent,
     PageHeadComponent,
+    ProductCardComponent,
   ],
   template: `
     <app-page-head
@@ -49,7 +54,7 @@ import { PageHeadComponent } from '../../shared/ui/page-head.component';
       <!-- Filtro externo activo -->
       @if (filtroExterno()) {
         <div
-          class="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50/70 px-4 py-3 animate-fade-in"
+          class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50/70 px-4 py-3 animate-fade-in"
         >
           <p class="flex items-center gap-2 text-[13px] text-brand-900">
             <app-icon name="filter" [tamano]="15" class="text-brand-700" />
@@ -63,6 +68,16 @@ import { PageHeadComponent } from '../../shared/ui/page-head.component';
             <app-icon name="x" [tamano]="11" />
           </a>
         </div>
+      }
+
+      @if (aplicacionActiva()) {
+        <p
+          class="mb-6 flex items-start gap-2 rounded-xl border border-gold-500/25 bg-gold-400/10 px-4 py-3 text-[11px] leading-relaxed text-ink-600"
+        >
+          <app-icon name="info" [tamano]="14" class="mt-0.5 shrink-0 text-brand-700" />
+          La agrupación por aplicación es orientativa y usa las categorías registradas. Revisa
+          siempre la ficha técnica del producto antes de decidir su uso.
+        </p>
       }
 
       <div class="grid gap-7 lg:grid-cols-[260px_1fr]">
@@ -256,80 +271,8 @@ import { PageHeadComponent } from '../../shared/ui/page-head.component';
             </app-empty-state>
           } @else {
             <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              @for (producto of filtrados(); track producto.id; let i = $index) {
-                <a
-                  [routerLink]="['/insumos', producto.id]"
-                  class="card card-hover group flex flex-col overflow-hidden animate-fade-up"
-                  [class.delay-1]="i % 3 === 1"
-                  [class.delay-2]="i % 3 === 2"
-                >
-                  <div class="relative">
-                    <app-imagen
-                      [src]="img.resolver(producto.imagenUrl)"
-                      [alt]="producto.nombre"
-                      contenedor="h-44 w-full"
-                    />
-                    <span class="badge absolute left-3 top-3 bg-white/90 text-ink-700 backdrop-blur">
-                      {{ etiquetaCategoria(producto.categoria) }}
-                    </span>
-                    @if (producto.stock > 0) {
-                      <span
-                        class="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-brand-800/90 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur"
-                      >
-                        {{ producto.stock }} {{ producto.unidadMedida ?? 'u' }}
-                      </span>
-                    } @else {
-                      <span class="badge-danger absolute right-3 top-3 backdrop-blur">Agotado</span>
-                    }
-                  </div>
-
-                  <div class="flex flex-1 flex-col p-5">
-                    <h3 class="font-display text-[15px] font-semibold leading-snug text-ink-900">
-                      {{ producto.nombre }}
-                    </h3>
-
-                    @if (producto.composicion) {
-                      <p class="mt-1 font-mono text-[11px] tracking-tight text-brand-800">
-                        {{ producto.composicion }}
-                      </p>
-                    }
-
-                    <p class="mt-2 line-clamp-2 flex-1 text-[12px] leading-relaxed text-ink-500">
-                      {{ producto.descripcion ?? 'Sin descripción registrada.' }}
-                    </p>
-
-                    <div class="mt-3 space-y-1 border-t border-ink-100 pt-3 text-[11px] text-ink-500">
-                      @if (producto.dosisRecomendada) {
-                        <p class="flex items-start gap-1.5">
-                          <app-icon name="droplet" [tamano]="12" class="mt-0.5 shrink-0 text-brand-600" />
-                          <span class="line-clamp-1">{{ producto.dosisRecomendada }}</span>
-                        </p>
-                      }
-                      @if (producto.presentacion) {
-                        <p class="flex items-start gap-1.5">
-                          <app-icon name="package" [tamano]="12" class="mt-0.5 shrink-0 text-ink-400" />
-                          <span class="line-clamp-1">{{ producto.presentacion }}</span>
-                        </p>
-                      }
-                    </div>
-
-                    <div class="mt-4 flex items-end justify-between">
-                      <div>
-                        <p class="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
-                          Precio
-                        </p>
-                        <p class="font-display text-[17px] font-semibold tabular-nums text-ink-900">
-                          {{ producto.precio | soles }}
-                        </p>
-                      </div>
-                      <span
-                        class="flex h-8 w-8 items-center justify-center rounded-full border border-ink-200 text-ink-400 transition duration-300 group-hover:border-brand-600 group-hover:bg-brand-700 group-hover:text-white"
-                      >
-                        <app-icon name="arrow-up-right" [tamano]="14" />
-                      </span>
-                    </div>
-                  </div>
-                </a>
+              @for (producto of filtrados(); track producto.id) {
+                <app-product-card [producto]="producto" />
               }
             </div>
           }
@@ -343,8 +286,9 @@ export class InsumosPage implements OnInit {
   private readonly catalogoService = inject(CatalogoService);
   private readonly etapaService = inject(EtapaService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
-  readonly img = inject(ImagenService);
+  readonly etiquetaCategoria = etiquetaCategoria;
 
   readonly productos = signal<ProductoQuimico[]>([]);
   readonly categorias = signal<string[]>([]);
@@ -354,6 +298,7 @@ export class InsumosPage implements OnInit {
 
   readonly busqueda = signal('');
   readonly categoriaActiva = signal<string | null>(null);
+  readonly aplicacionActiva = signal<string | null>(null);
   readonly faseActiva = signal('');
   readonly plagaActiva = signal<number | null>(null);
   readonly soloStock = signal(false);
@@ -363,10 +308,15 @@ export class InsumosPage implements OnInit {
   /** IDs permitidos por el filtro externo (plaga o etapa). */
   private readonly idsPermitidos = signal<Set<number> | null>(null);
 
+  private readonly categoriasDeAplicacionActiva = computed(() =>
+    categoriasDeAplicacion(this.aplicacionActiva()),
+  );
+
   readonly cantidadFiltros = computed(() => {
     let total = 0;
     if (this.busqueda().trim()) total++;
     if (this.categoriaActiva()) total++;
+    if (this.aplicacionActiva()) total++;
     if (this.faseActiva()) total++;
     if (this.plagaActiva() !== null) total++;
     if (this.soloStock()) total++;
@@ -378,6 +328,7 @@ export class InsumosPage implements OnInit {
     () =>
       this.busqueda().trim().length > 0 ||
       this.categoriaActiva() !== null ||
+      this.aplicacionActiva() !== null ||
       this.faseActiva() !== '' ||
       this.plagaActiva() !== null ||
       this.soloStock() ||
@@ -387,6 +338,7 @@ export class InsumosPage implements OnInit {
   readonly filtrados = computed(() => {
     const texto = this.busqueda().trim().toLowerCase();
     const categoria = this.categoriaActiva();
+    const aplicacion = this.categoriasDeAplicacionActiva();
     const fase = this.faseActiva();
     const plaga = this.plagaActiva();
     const soloStock = this.soloStock();
@@ -395,6 +347,12 @@ export class InsumosPage implements OnInit {
     const base = this.productos().filter((p) => {
       if (texto && !p.nombre.toLowerCase().includes(texto)) return false;
       if (categoria && p.categoria !== categoria) return false;
+      if (
+        aplicacion.length > 0 &&
+        (!p.categoria || !aplicacion.includes(p.categoria))
+      ) {
+        return false;
+      }
       if (fase && p.etapaFisiologicaIdeal !== fase) return false;
       if (plaga && !p.plagasIds.includes(plaga)) return false;
       if (soloStock && p.stock <= 0) return false;
@@ -413,6 +371,23 @@ export class InsumosPage implements OnInit {
   ngOnInit(): void {
     const plagaId = Number(this.route.snapshot.queryParamMap.get('plagaId'));
     const etapaId = Number(this.route.snapshot.queryParamMap.get('etapaId'));
+    const categoria = this.route.snapshot.queryParamMap.get('categoria');
+    const aplicacion = this.route.snapshot.queryParamMap.get('aplicacion');
+    // Término del buscador del hero: se precarga en el filtro de texto.
+    const termino = this.route.snapshot.queryParamMap.get('q')?.trim();
+
+    if (termino) {
+      this.busqueda.set(termino);
+      this.filtroExterno.set(`tu búsqueda “${termino}”`);
+    }
+
+    if (categoria) {
+      this.categoriaActiva.set(categoria);
+      this.filtroExterno.set(`la categoría “${etiquetaCategoria(categoria)}”`);
+    } else if (aplicacion) {
+      this.aplicacionActiva.set(aplicacion);
+      this.filtroExterno.set(`la aplicación “${etiquetaAplicacion(aplicacion)}”`);
+    }
 
     // Filtro por plaga: se resuelve con el endpoint dedicado.
     if (plagaId) {
@@ -452,6 +427,7 @@ export class InsumosPage implements OnInit {
 
   /** Carga inicial estándar del catálogo completo. */
   private cargarTodo(): void {
+    this.cargando.set(true);
     this.productoService.listar().subscribe({
       next: (data) => {
         this.sincronizarPlagas();
@@ -479,26 +455,15 @@ export class InsumosPage implements OnInit {
   limpiar(): void {
     this.busqueda.set('');
     this.categoriaActiva.set(null);
+    this.aplicacionActiva.set(null);
     this.faseActiva.set('');
     this.plagaActiva.set(null);
     this.soloStock.set(false);
     this.idsPermitidos.set(null);
+    this.filtroExterno.set('');
     this.orden.set('relevancia');
-  }
-
-  etiquetaCategoria(categoria: string | null): string {
-    const etiquetas: Record<string, string> = {
-      NITROGENADO: 'Nitrogenado',
-      POTASICO: 'Potásico',
-      FOSFORADO: 'Fosforado',
-      FOLIAR: 'Foliar',
-      MICRONUTRIENTE: 'Micronutriente',
-      FUNGICIDA: 'Fungicida',
-      INSECTICIDA: 'Insecticida',
-      HERBICIDA: 'Herbicida',
-      OTRO: 'Otro',
-    };
-    return categoria ? (etiquetas[categoria] ?? categoria) : 'Insumo';
+    void this.router.navigate(['/insumos']);
+    this.cargarTodo();
   }
 }
 
@@ -514,6 +479,7 @@ export class InsumosPage implements OnInit {
     EmptyStateComponent,
     ImagenComponent,
     IconComponent,
+    ProductCardComponent,
   ],
   template: `
     <div class="container-page py-8 sm:py-10">
@@ -749,6 +715,34 @@ export class InsumosPage implements OnInit {
             </div>
           </aside>
         </div>
+
+        @if (relacionados().length > 0) {
+          <section class="mt-10 print-hidden" aria-labelledby="relacionados-title">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p class="eyebrow">
+                  <span class="h-1 w-1 rounded-full bg-brand-500"></span>
+                  Del mismo manejo
+                </p>
+                <h2 id="relacionados-title" class="section-title mt-2">Insumos relacionados</h2>
+                <p class="section-subtitle">
+                  Productos del catálogo vinculados a la misma etapa, plaga o categoría de esta
+                  ficha.
+                </p>
+              </div>
+              <a routerLink="/insumos" class="btn-secondary btn-sm">
+                Ver catálogo
+                <app-icon name="arrow-right" [tamano]="13" />
+              </a>
+            </div>
+
+            <div class="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              @for (relacionado of relacionados(); track relacionado.id) {
+                <app-product-card [producto]="relacionado" />
+              }
+            </div>
+          </section>
+        }
       }
     </div>
   `,
@@ -762,6 +756,7 @@ export class InsumoDetallePage implements OnInit {
   readonly img = inject(ImagenService);
 
   readonly producto = signal<ProductoQuimico | null>(null);
+  readonly relacionados = signal<ProductoQuimico[]>([]);
   readonly cantidad = signal(1);
   readonly cargando = signal(true);
   readonly errorCantidad = signal('');
@@ -772,8 +767,51 @@ export class InsumoDetallePage implements OnInit {
       next: (data) => {
         this.producto.set(data);
         this.cargando.set(false);
+        this.cargarRelacionados(data);
       },
       error: () => this.cargando.set(false),
+    });
+  }
+
+  /** Recomendaciones reales que comparten etapa, plaga o categoría con la ficha. */
+  private cargarRelacionados(producto: ProductoQuimico): void {
+    const etapaId = producto.etapasIds[0];
+    const plagaId = producto.plagasIds[0];
+
+    if (!etapaId && !plagaId) {
+      this.cargarRelacionadosPorCategoria(producto);
+      return;
+    }
+
+    const peticion = etapaId
+      ? this.productoService.porEtapa(etapaId)
+      : this.productoService.porPlaga(plagaId);
+
+    peticion.subscribe({
+      next: (data) => {
+        const relacionados = data.filter((item) => item.id !== producto.id).slice(0, 4);
+        if (relacionados.length > 0) {
+          this.relacionados.set(relacionados);
+        } else {
+          this.cargarRelacionadosPorCategoria(producto);
+        }
+      },
+      error: () => this.cargarRelacionadosPorCategoria(producto),
+    });
+  }
+
+  private cargarRelacionadosPorCategoria(producto: ProductoQuimico): void {
+    if (!producto.categoria) {
+      this.relacionados.set([]);
+      return;
+    }
+
+    this.productoService.listar({ categoria: producto.categoria }).subscribe({
+      next: (data) =>
+        this.relacionados.set(
+          data.filter((item) => item.id !== producto.id).slice(0, 4),
+        ),
+      error: () => this.relacionados.set([]),
     });
   }
 

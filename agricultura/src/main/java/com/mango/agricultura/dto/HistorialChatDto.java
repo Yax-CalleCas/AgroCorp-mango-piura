@@ -15,6 +15,10 @@ public class HistorialChatDto {
     private Integer clienteId;
     private String mensajeUsuario;
     private String respuestaIa;
+    private String fuente;
+    private String temaDetectado;
+    private Double confianza;
+    private String cita;
     private Integer tokenConsumo;
     private LocalDateTime fechaConsulta;
 }

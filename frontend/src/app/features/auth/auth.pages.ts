@@ -41,7 +41,7 @@ import { ApiError } from '../../core/models/api.models';
             <span class="leading-none">
               <span class="block font-display text-[15px] font-semibold">AgroCorp</span>
               <span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-brand-400">
-                Mango
+                Piura
               </span>
             </span>
           </div>
@@ -355,7 +355,7 @@ export class LoginPage {
             <span class="leading-none">
               <span class="block font-display text-[15px] font-semibold">AgroCorp</span>
               <span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-brand-400">
-                Mango
+                Piura
               </span>
             </span>
           </div>

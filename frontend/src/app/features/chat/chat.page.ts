@@ -18,6 +18,7 @@ interface Mensaje {
   fuente?: FuenteChat;
   productos?: ChatResponse['productos'];
   tema?: string | null;
+  cita?: string | null;
   hora: Date;
   error?: boolean;
 }
@@ -118,6 +119,12 @@ interface Mensaje {
                         [class.border-danger-200]="mensaje.error"
                       >
                         <div class="whitespace-pre-line leading-relaxed">{{ mensaje.texto }}</div>
+
+                        @if (mensaje.cita) {
+                          <p class="mt-1.5 text-[10px] italic leading-snug text-ink-400">
+                            {{ mensaje.cita }}
+                          </p>
+                        }
 
                         @if (mensaje.productos && mensaje.productos.length > 0) {
                           <div class="mt-3 space-y-1.5 border-t border-ink-100 pt-3">
@@ -340,6 +347,7 @@ export class ChatPage implements OnInit {
             fuente: respuesta.fuente,
             productos: respuesta.productos ?? [],
             tema: respuesta.temaDetectado,
+            cita: respuesta.cita,
             hora: new Date(respuesta.fechaConsulta),
           },
         ]);

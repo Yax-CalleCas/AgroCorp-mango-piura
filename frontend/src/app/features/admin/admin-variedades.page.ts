@@ -79,7 +79,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
                   contenedor="h-40 w-full"
                 />
                 <span
-                  class="absolute left-3 top-3 rounded-full bg-white/92 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-800 shadow-sm backdrop-blur"
+                  class="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-brand-800 shadow-sm backdrop-blur"
                 >
                   {{ variedad.nombre }}
                 </span>

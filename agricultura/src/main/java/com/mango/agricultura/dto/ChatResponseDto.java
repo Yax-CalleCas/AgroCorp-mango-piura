@@ -25,6 +25,12 @@ public class ChatResponseDto {
     /** Plaga o enfermedad detectada en la base de conocimiento, si aplica. */
     private String temaDetectado;
 
+    /** 1.0 base local, 0.0 fallback, nulo para IA externa. */
+    private Double confianza;
+
+    /** Cita visible al productor, solo cuando hay fuente verificable. */
+    private String cita;
+
     /** Productos recomendados con su dosis (solo para respuestas desde BD). */
     private List<ProductoRecomendado> productos;
 

@@ -1,0 +1,40 @@
+@if (variedadesVisibles().length) {
+  <section class="galeria" aria-labelledby="galeria-titulo">
+    <header class="galeria__cabecera">
+      <h2 id="galeria-titulo" class="galeria__titulo">El mango de Piura, de cerca</h2>
+      <p class="galeria__texto">
+        Kent, Edward y Haden. Revisa origen, temporada y etapas antes de planificar la compra.
+      </p>
+    </header>
+
+    <div class="galeria__mosaico">
+      @for (variedad of variedadesVisibles(); track variedad.id) {
+        <a
+          class="galeria__pieza"
+          routerLink="/variedades"
+          [attr.aria-label]="'Ver la ficha de la variedad ' + variedad.nombre"
+        >
+          <img
+            [src]="img.resolver(variedad.imagenPerfil)"
+            [alt]="'Mango de la variedad ' + variedad.nombre"
+            loading="lazy"
+            decoding="async"
+            width="800"
+            height="600"
+          />
+          <span class="galeria__nombre">
+            {{ variedad.nombre }}
+            @if (variedad.temporada || variedad.origen) {
+              <span class="galeria__meta">
+                {{ variedad.temporada ?? variedad.origen }}
+                @if (variedad.temporada && variedad.origen) {
+                  · {{ variedad.origen }}
+                }
+              </span>
+            }
+          </span>
+        </a>
+      }
+    </div>
+  </section>
+}

@@ -75,76 +75,76 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () => import('./features/home/home.page').then((m) => m.HomePage),
-        title: 'AgroCorp Mango · Inicio',
+        title: 'AgroCorp Piura · Inicio',
       },
       {
         path: 'variedades',
         loadComponent: () =>
           import('./features/variedades/variedades.pages').then((m) => m.VariedadesPage),
-        title: 'Variedades · AgroCorp Mango',
+        title: 'Variedades · AgroCorp Piura',
       },
       {
         path: 'variedades/:id',
         loadComponent: () =>
           import('./features/variedades/variedades.pages').then((m) => m.VariedadDetallePage),
-        title: 'Ficha de variedad · AgroCorp Mango',
+        title: 'Ficha de variedad · AgroCorp Piura',
       },
       {
         path: 'insumos',
         loadComponent: () =>
           import('./features/insumos/insumos.pages').then((m) => m.InsumosPage),
-        title: 'Insumos · AgroCorp Mango',
+        title: 'Insumos · AgroCorp Piura',
       },
       {
         path: 'insumos/:id',
         loadComponent: () =>
           import('./features/insumos/insumos.pages').then((m) => m.InsumoDetallePage),
-        title: 'Ficha técnica · AgroCorp Mango',
+        title: 'Ficha técnica · AgroCorp Piura',
       },
       {
         path: 'asesoramiento',
         loadComponent: () =>
           import('./features/asesoramiento/asesoramiento.page').then((m) => m.AsesoramientoPage),
-        title: 'Asesoramiento · AgroCorp Mango',
+        title: 'Asesoramiento · AgroCorp Piura',
       },
       {
         path: 'auth/login',
         loadComponent: () => import('./features/auth/auth.pages').then((m) => m.LoginPage),
         canActivate: [guestGuard],
-        title: 'Iniciar sesión · AgroCorp Mango',
+        title: 'Iniciar sesión · AgroCorp Piura',
       },
       {
         path: 'auth/registro',
         loadComponent: () => import('./features/auth/auth.pages').then((m) => m.RegisterPage),
         canActivate: [guestGuard],
-        title: 'Crear cuenta · AgroCorp Mango',
+        title: 'Crear cuenta · AgroCorp Piura',
       },
       {
         path: 'chat',
         loadComponent: () => import('./features/chat/chat.page').then((m) => m.ChatPage),
         canActivate: [authGuard],
-        title: 'Asesor IA · AgroCorp Mango',
+        title: 'Asesor IA · AgroCorp Piura',
       },
       {
         path: 'carrito',
         loadComponent: () =>
           import('./features/pedidos/pedidos.pages').then((m) => m.CarritoPage),
         canActivate: [authGuard],
-        title: 'Confirmar pedido · AgroCorp Mango',
+        title: 'Confirmar pedido · AgroCorp Piura',
       },
       {
         path: 'pedidos',
         loadComponent: () =>
           import('./features/pedidos/pedidos.pages').then((m) => m.PedidosPage),
         canActivate: [authGuard],
-        title: 'Mis pedidos · AgroCorp Mango',
+        title: 'Mis pedidos · AgroCorp Piura',
       },
       {
         path: 'perfil',
         loadComponent: () =>
           import('./features/perfil/perfil.page').then((m) => m.PerfilPage),
         canActivate: [authGuard],
-        title: 'Mi perfil · AgroCorp Mango',
+        title: 'Mi perfil · AgroCorp Piura',
       },
     ],
   },

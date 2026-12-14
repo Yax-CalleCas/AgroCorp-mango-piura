@@ -1,0 +1,377 @@
+<!-- ============================================================
+     Inicio · AgroCorp Piura
+     Landing editorial del mango de Piura. Solo consume datos reales
+     del backend (variedades, etapas, plagas e insumos); cuando aún no
+     cargan, muestra estados de carga o vacíos honestos, nunca cifras
+     inventadas. El contenido técnico se apoya en el Manual de manejo
+     agronómico de plantaciones del mango peruano (variedad Kent, APEM).
+     ============================================================ -->
+
+<!-- Hero -->
+<section class="hero" aria-labelledby="hero-titulo">
+  <img
+    class="hero__img"
+    [src]="imagenPortada()"
+    [alt]="textoImagenPortada()"
+    width="1916"
+    height="821"
+    loading="eager"
+    fetchpriority="high"
+    decoding="async"
+  />
+
+  <div class="hero__overlay" aria-hidden="true"></div>
+
+  <div class="contenedor hero__contenido">
+    <p class="etiqueta etiqueta--clara">
+      <app-icon name="mango" [tamano]="13" />
+      AgroCorp Piura · Campaña noviembre – marzo
+    </p>
+
+    <h1 id="hero-titulo" class="hero__titulo">
+      Cuidamos tu mango
+      <span class="hero__titulo-acento">campaña tras campaña.</span>
+    </h1>
+
+    <p class="hero__entradilla">
+      Compra los insumos de tu etapa con stock real y respaldo técnico, sin salir de la
+      plataforma.
+    </p>
+
+    <form class="hero__buscador" role="search" (submit)="$event.preventDefault(); buscarEnCatalogo()">
+      <label class="sr-only" for="buscador-hero">Buscar insumos por nombre</label>
+      <app-icon name="search" [tamano]="17" class="hero__buscador-icono" />
+      <input
+        id="buscador-hero"
+        type="search"
+        [value]="busqueda()"
+        (input)="busqueda.set($any($event.target).value)"
+        placeholder="Busca un insumo: urea, foliar, fungicida…"
+        autocomplete="off"
+      />
+      <button type="submit" class="hero__buscador-boton">Buscar</button>
+    </form>
+
+    <ul class="hero__rapidos" aria-label="Categorías frecuentes">
+      @for (categoria of categoriasRapidas; track categoria.valor) {
+        <li>
+          <a
+            routerLink="/insumos"
+            [queryParams]="{ categoria: categoria.valor }"
+            class="hero__rapido"
+          >
+            <app-icon [name]="categoria.icono" [tamano]="13" />
+            {{ categoria.etiqueta }}
+          </a>
+        </li>
+      }
+    </ul>
+
+    <div class="hero__acciones">
+      <a routerLink="/insumos" class="boton boton--mango">
+        Comprar insumos
+        <app-icon name="arrow-right" [tamano]="16" />
+      </a>
+      <a routerLink="/asesoramiento" class="boton boton--fantasma">Solicitar asesoría </a>
+    </div>
+
+    <ul class="hero__beneficios" aria-label="Beneficios del servicio">
+      <li>
+        <app-icon name="package" [tamano]="13" />
+        Stock y precio reales
+      </li>
+      <li>
+        <app-icon name="file-text" [tamano]="13" />
+        Ficha técnica por insumo
+      </li>
+      <li>
+        <app-icon name="sprout" [tamano]="13" />
+        Asesoría agronómica
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- Datos reales de la plataforma (solo conteos del backend) -->
+@if (datosReales().length > 0) {
+  <section class="datos" aria-label="Datos de la plataforma">
+    <div class="contenedor">
+      <dl class="datos__grid">
+        @for (dato of datosReales(); track dato.etiqueta) {
+          <div class="datos__item">
+            <dd class="datos__valor">{{ dato.valor }}</dd>
+            <dt class="datos__etiqueta">{{ dato.etiqueta }}</dt>
+          </div>
+        }
+      </dl>
+    </div>
+  </section>
+}
+
+<!-- Ciclo + insumos -->
+<section id="etapas" class="seccion etapas-insumos" aria-labelledby="etapas-titulo">
+  <div class="contenedor">
+    <header class="encabezado">
+      <div class="encabezado__texto">
+        <p class="etiqueta">
+          <span class="etiqueta__punto" aria-hidden="true"></span>
+          Ciclo Kent
+        </p>
+        <h2 id="etapas-titulo" class="titulo">Elige tu etapa. <em>Ve los insumos.</em></h2>
+        <p class="subtitulo">Toca la fase de tu cultivo y revisa solo lo que necesita ahora.</p>
+      </div>
+
+      <a routerLink="/asesoramiento" class="boton boton--contorno">
+        Ver ciclo completo
+        <app-icon name="arrow-right" [tamano]="15" />
+      </a>
+    </header>
+
+    @if (!cargandoEtapas()) {
+      @if (etapasCampana().length === 0) {
+        <div class="etapas__vacio">
+          <app-empty-state
+            titulo="El ciclo fenológico está en actualización"
+            mensaje="Las etapas de la variedad Kent aún no están disponibles. Mientras tanto, un agrónomo puede orientarte según la fase de tu cultivo."
+            icono="sprout"
+          >
+            <a routerLink="/asesoramiento" class="boton boton--contorno">Solicitar asesoría</a>
+          </app-empty-state>
+        </div>
+      } @else {
+        <div class="selector-wrap">
+          <div class="selector" role="tablist" aria-label="Etapas del cultivo">
+            @for (etapa of etapasCampana(); track etapa.id) {
+              <button
+                type="button"
+                role="tab"
+                class="selector__tab"
+                [class.selector__tab--activo]="etapaSeleccionada()?.id === etapa.id"
+                [attr.aria-selected]="etapaSeleccionada()?.id === etapa.id"
+                (click)="seleccionarEtapa(etapa.id)"
+              >
+                <span class="selector__icono" aria-hidden="true">
+                  <app-icon [name]="etapa.icono" [tamano]="18" />
+                </span>
+                <span class="selector__nombre">{{ etapa.nombre }}</span>
+                <span class="selector__meses">{{ etapa.meses }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (etapaSeleccionada(); as etapa) {
+          <div class="etapa-activa">
+            <div class="etapa-activa__texto-col">
+              <p class="etapa-activa__eyebrow">{{ etapa.meses }} · Temporada Kent</p>
+              <h3 class="etapa-activa__titulo">{{ etapa.nombre }}</h3>
+              <p class="etapa-activa__texto">{{ etapa.descripcion }}</p>
+              <a routerLink="/asesoramiento" class="enlace">
+                Ver manejo
+                <app-icon name="arrow-right" [tamano]="13" />
+              </a>
+            </div>
+            @if (fotoKent(); as foto) {
+              <figure class="etapa-activa__foto">
+                <app-imagen
+                  [src]="img.resolver(foto)"
+                  alt="Mango de la variedad Kent"
+                  contenedor="h-44 w-full sm:h-52"
+                  [zoom]="false"
+                />
+                <figcaption class="etapa-activa__pie">Variedad Kent · {{ etapa.meses }}</figcaption>
+              </figure>
+            }
+          </div>
+
+          <div class="etapa-productos__cabecera">
+            <h3 class="etapa-productos__titulo">Insumos recomendados</h3>
+            <a routerLink="/insumos" class="enlace">
+              Ver todos los insumos
+              <app-icon name="arrow-right" [tamano]="13" />
+            </a>
+          </div>
+
+          @if (!cargandoProductos()) {
+            @if (productosEtapa().length) {
+              <div class="destacados__grid">
+                @for (producto of productosEtapa(); track producto.id) {
+                  <app-product-card [producto]="producto" [compacto]="true" />
+                }
+              </div>
+            } @else {
+              <app-empty-state
+                class="mt-6"
+                titulo="Sin insumos asignados a esta etapa"
+                mensaje="Revisa el catálogo completo o consulta con un agrónomo para ajustar el manejo."
+                icono="flask"
+              >
+                <a routerLink="/insumos" class="boton boton--solido">Ver catálogo</a>
+              </app-empty-state>
+            }
+          }
+        }
+      }
+    }
+  </div>
+</section>
+
+<!-- Sanidad del cultivo -->
+<section id="sanidad" class="seccion" aria-labelledby="sanidad-titulo">
+  <div class="contenedor">
+    <header class="encabezado">
+      <div class="encabezado__texto">
+        <p class="etiqueta">
+          <span class="etiqueta__punto" aria-hidden="true"></span>
+          Sanidad del cultivo
+        </p>
+        <h2 id="sanidad-titulo" class="titulo">Prevenir primero, <em>siempre.</em></h2>
+        <p class="subtitulo">
+          Identifica el riesgo, revisa los síntomas y consulta el manejo antes de aplicar.
+        </p>
+      </div>
+
+      <a routerLink="/asesoramiento" class="boton boton--contorno">
+        Ver plagas y enfermedades
+        <app-icon name="arrow-right" [tamano]="15" />
+      </a>
+    </header>
+
+    @if (!cargandoPlagas()) {
+      @if (plagasDestacadas().length === 0) {
+        <div class="sanidad__vacio">
+          <app-empty-state
+            titulo="Sanidad en actualización"
+            mensaje="El registro de plagas y enfermedades no está disponible en este momento. Un agrónomo puede evaluar tu cultivo en campo."
+            icono="bug"
+          >
+            <a routerLink="/asesoramiento" class="boton boton--contorno">Solicitar asesoría</a>
+          </app-empty-state>
+        </div>
+      } @else {
+        <div class="sanidad__grid">
+          @for (plaga of plagasDestacadas(); track plaga.id) {
+            <article class="sanidad__tarjeta">
+              @if (plaga.imagen) {
+                <app-imagen
+                  class="sanidad__foto"
+                  [src]="img.resolver(plaga.imagen)"
+                  [alt]="'Síntoma de ' + plaga.nombre + ' en el cultivo'"
+                  contenedor="h-44 w-full"
+                />
+              }
+              <div class="sanidad__meta">
+                <span class="sanidad__icono" [attr.data-tipo]="plaga.tipo" aria-hidden="true">
+                  <app-icon [name]="plaga.icono" [tamano]="18" />
+                </span>
+                <span class="sanidad__riesgo" [attr.data-riesgo]="plaga.riesgoClase">
+                  {{ plaga.riesgo }}
+                </span>
+              </div>
+
+              <p class="sanidad__tipo">{{ plaga.tipo }}</p>
+              <h3 class="sanidad__nombre">{{ plaga.nombre }}</h3>
+              <p class="sanidad__sintomas">{{ plaga.sintomas }}</p>
+
+              <a routerLink="/asesoramiento" class="enlace">
+                Consultar manejo
+                <app-icon name="arrow-right" [tamano]="13" />
+              </a>
+            </article>
+          }
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<!-- Variedades de mango -->
+<div id="cultivos" class="franja-galeria">
+  @if (!cargandoVariedades()) {
+    @if (variedadesMango().length === 0) {
+      <div class="contenedor py-14 sm:py-20">
+        <app-empty-state
+          titulo="Catálogo de mango en actualización"
+          mensaje="Las variedades se están registrando. Mientras tanto, un agrónomo puede orientarte según la zona y la etapa de tu cultivo."
+          icono="mango"
+        >
+          <a routerLink="/asesoramiento" class="boton boton--contorno"> Solicitar asesoría </a>
+        </app-empty-state>
+      </div>
+    } @else {
+      <app-galeria-mango [variedades]="variedadesMango()" />
+
+      <div class="contenedor flex justify-end pb-12 sm:pb-16">
+        <a routerLink="/variedades" class="enlace">
+          Ver todas las variedades
+          <app-icon name="arrow-right" [tamano]="14" />
+        </a>
+      </div>
+    }
+  }
+</div>
+
+<!-- Llamado final -->
+<section class="cta" aria-labelledby="cta-titulo">
+  <div class="contenedor">
+    <div class="cta__panel">
+      <div class="cta__decor" aria-hidden="true"></div>
+
+      <div class="cta__texto">
+        <p class="etiqueta etiqueta--clara">
+          <span class="etiqueta__punto" aria-hidden="true"></span>
+          Compra con respaldo técnico
+        </p>
+        <h2 id="cta-titulo" class="cta__titulo">
+          Tu campaña no espera. Asegura tus insumos hoy.
+        </h2>
+        <p class="cta__entradilla">
+          Stock real, ficha técnica y asesoría agronómica para resolver tus dudas. También puedes
+          <a routerLink="/auth/registro" class="cta__enlace">crear tu cuenta</a>
+          para seguir tus pedidos.
+        </p>
+      </div>
+
+      <div class="cta__acciones">
+        <a routerLink="/insumos" class="boton boton--mango">
+          Comprar insumos
+          <app-icon name="arrow-right" [tamano]="15" />
+        </a>
+        <a
+          [href]="whatsappUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="boton boton--fantasma"
+        >
+          <app-icon name="message" [tamano]="15" />
+          Hablar con un agrónomo
+        </a>
+      </div>
+    </div>
+
+    <p class="nota-fuente">
+      <app-icon name="info" [tamano]="13" />
+      <span>
+        Guía referencial basada en el Manual APEM · Valida dosis y tratamientos con un agrónomo y la
+        lista SENASA.
+      </span>
+    </p>
+  </div>
+</section>
+
+<!-- Acciones de compra fijas (solo móvil) -->
+<div class="barra-movil" role="group" aria-label="Acciones rápidas de compra">
+  <a routerLink="/insumos" class="barra-movil__accion barra-movil__accion--primaria">
+    <app-icon name="cart" [tamano]="17" />
+    Comprar insumos
+  </a>
+  <a
+    [href]="whatsappUrl"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="barra-movil__accion"
+  >
+    <app-icon name="message" [tamano]="17" />
+    Asesoría
+  </a>
+</div>

@@ -29,6 +29,22 @@ public class HistorialChat {
     @Column(name = "respuesta_ia", nullable = false, columnDefinition = "TEXT")
     private String respuestaIa;
 
+    /** BD_PREDEFINIDA, IA_EXTERNA o FALLBACK_GUIADO. */
+    @Column(length = 30)
+    private String fuente;
+
+    /** Tema detectado en la base de conocimiento, si aplica. */
+    @Column(name = "tema_detectado", length = 150)
+    private String temaDetectado;
+
+    /** 1.0 base local, 0.0 fallback, nulo para IA externa. */
+    @Column
+    private Double confianza;
+
+    /** Cita visible al productor, ej. "Base AgroCorp — Antracnosis". */
+    @Column(length = 255)
+    private String cita;
+
     @Column(name = "token_consumo")
     @Builder.Default
     private Integer tokenConsumo = 0;

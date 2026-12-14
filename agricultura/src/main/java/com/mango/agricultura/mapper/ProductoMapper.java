@@ -90,6 +90,7 @@ public class ProductoMapper {
                 .variedadId(etapa.getVariedad() != null ? etapa.getVariedad().getId() : null)
                 .nombreVariedad(etapa.getVariedad() != null ? etapa.getVariedad().getNombre() : null)
                 .nombreEtapa(etapa.getNombreEtapa())
+                .codigo(etapa.getCodigo())
                 .faseFisiologica(etapa.getFaseFisiologica())
                 .descripcion(etapa.getDescripcion())
                 .recomendacionesRiego(etapa.getRecomendacionesRiego())

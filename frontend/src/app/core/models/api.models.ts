@@ -414,6 +414,8 @@ export interface ChatResponse {
   respuesta: string;
   fuente: FuenteChat;
   temaDetectado: string | null;
+  confianza?: number | null;
+  cita?: string | null;
   productos: ProductoRecomendado[] | null;
   tokensConsumidos: number;
   fechaConsulta: string;
@@ -424,6 +426,10 @@ export interface HistorialChat {
   clienteId: number;
   mensajeUsuario: string;
   respuestaIa: string;
+  fuente?: FuenteChat | null;
+  temaDetectado?: string | null;
+  confianza?: number | null;
+  cita?: string | null;
   tokenConsumo: number;
   fechaConsulta: string | null;
 }

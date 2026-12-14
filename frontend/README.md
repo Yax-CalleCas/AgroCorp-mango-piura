@@ -1,8 +1,8 @@
-# AgroCorp Mango Platform — Frontend
+# AgroCorp Piura — Frontend
 
 Cliente Angular 22 (standalone, Signals) para la API Spring Boot de
-`../agricultura`. Interfaz de nivel corporativo para gestión agronómica y
-exportación de mango en la costa norte del Perú.
+`../agricultura`. Interfaz corporativa de insumos agrícolas, fichas técnicas y
+asesoría agronómica para productores de la costa norte del Perú.
 
 ## Requisitos
 

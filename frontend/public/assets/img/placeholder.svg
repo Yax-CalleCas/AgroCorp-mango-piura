@@ -1,6 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
-  <rect width="400" height="300" fill="#f1f5f9"/>
-  <path d="M200 110c-25 0-45 20-45 45s20 45 45 45 45-20 45-45-20-45-45-45z" fill="#cbd5e1"/>
-  <path d="M175 90c10-15 30-20 45-12-8 12-22 18-45 12z" fill="#059669" opacity=".5"/>
-  <text x="200" y="235" font-family="system-ui" font-size="14" fill="#94a3b8" text-anchor="middle">Sin imagen</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="800" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#064e3b" />
+      <stop offset="0.55" stop-color="#022c22" />
+      <stop offset="1" stop-color="#070d18" />
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(600 180) rotate(135) scale(520)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#10b981" stop-opacity="0.35" />
+      <stop offset="1" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="gold" cx="0" cy="0" r="1" gradientTransform="translate(220 620) rotate(-45) scale(420)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f0b429" stop-opacity="0.18" />
+      <stop offset="1" stop-color="#f0b429" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" stroke="#ffffff" stroke-opacity="0.05" />
+    </pattern>
+  </defs>
+
+  <rect width="800" height="800" fill="url(#bg)" />
+  <rect width="800" height="800" fill="url(#glow)" />
+  <rect width="800" height="800" fill="url(#gold)" />
+  <rect width="800" height="800" fill="url(#grid)" />
+
+  <g opacity="0.9">
+    <path
+      d="M400 268c-82 0-148 66-148 148s66 148 148 148 148-66 148-148-66-148-148-148Z"
+      stroke="#6ee7b7"
+      stroke-opacity="0.55"
+      stroke-width="3"
+    />
+    <path
+      d="M400 306c-61 0-110 49-110 110s49 110 110 110 110-49 110-110-49-110-110-110Z"
+      stroke="#a7f3d0"
+      stroke-opacity="0.22"
+      stroke-width="2"
+    />
+    <path
+      d="M352 266c18-34 56-48 102-36-16 30-50 44-102 36Z"
+      fill="#34d399"
+      fill-opacity="0.55"
+    />
+    <path d="M400 306v220" stroke="#a7f3d0" stroke-opacity="0.16" stroke-width="2" />
+  </g>
+
+  <g opacity="0.5" stroke="#ffffff" stroke-opacity="0.14">
+    <circle cx="400" cy="416" r="236" />
+    <circle cx="400" cy="416" r="300" />
+  </g>
 </svg>

@@ -1,0 +1,132 @@
+/* ==========================================================================
+   Galería editorial de variedades de mango.
+   Usa los tokens del home cuando está dentro de la página de inicio y
+   mantiene valores de respaldo para poder reutilizarse en otra vista.
+   ========================================================================== */
+
+:host {
+  display: block;
+}
+
+.galeria {
+  width: 100%;
+  max-width: calc(var(--ancho, 78rem) + var(--borde, 3rem) * 2);
+  margin-inline: auto;
+  padding-block: clamp(4rem, 8vw, 6.5rem);
+  padding-inline: var(--borde, clamp(1.25rem, 4vw, 3rem));
+}
+
+.galeria__cabecera {
+  max-width: 46rem;
+  margin-bottom: 2.25rem;
+}
+
+.galeria__titulo {
+  color: var(--hoja, #17382a);
+  font-family: var(--display, 'Sora', system-ui, sans-serif);
+  font-size: clamp(2.1rem, 3.6vw, 2.9rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.galeria__texto {
+  margin-top: 0.9rem;
+  color: var(--tinta-suave, #5f7166);
+  font-family: var(--sans, 'Inter', system-ui, sans-serif);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.galeria__mosaico {
+  display: grid;
+  gap: 1rem;
+}
+
+.galeria__pieza {
+  position: relative;
+  display: block;
+  height: 20rem;
+  overflow: hidden;
+  border-radius: var(--radio-g, 1.75rem);
+  background: var(--pulpa, #ffe2a1);
+}
+
+.galeria__pieza::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgb(8 22 15 / 0.72) 0%,
+    rgb(8 22 15 / 0.12) 46%,
+    transparent 72%
+  );
+  pointer-events: none;
+}
+
+.galeria__pieza:focus-visible {
+  outline: 3px solid var(--mango-oscuro, #b97a08);
+  outline-offset: 4px;
+}
+
+.galeria__pieza img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.galeria__pieza:hover img {
+  transform: scale(1.05);
+}
+
+.galeria__nombre {
+  position: absolute;
+  bottom: 1.15rem;
+  left: 1.25rem;
+  z-index: 1;
+  color: #fff;
+  font-family: var(--display, 'Sora', system-ui, sans-serif);
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-shadow: 0 2px 18px rgb(6 20 13 / 0.5);
+}
+
+.galeria__meta {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: var(--sans, 'Inter', system-ui, sans-serif);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: rgb(255 255 255 / 0.85);
+}
+
+@media (min-width: 768px) {
+  .galeria__mosaico {
+    grid-template-columns: 1.4fr 1fr;
+    grid-template-rows: repeat(2, 17rem);
+  }
+
+  .galeria__pieza {
+    height: auto;
+  }
+
+  .galeria__pieza:first-child {
+    grid-row: span 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galeria__pieza img {
+    transition: none;
+  }
+
+  .galeria__pieza:hover img {
+    transform: none;
+  }
+}

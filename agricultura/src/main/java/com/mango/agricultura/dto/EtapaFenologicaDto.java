@@ -18,6 +18,8 @@ public class EtapaFenologicaDto {
     private Integer variedadId;
     private String nombreVariedad;
     private String nombreEtapa;
+    /** Código operativo estable (BR-FLO01), anulable. */
+    private String codigo;
     /** ESTRES_NECESARIO o ENERGIA_BALANCE. */
     private String faseFisiologica;
     private String descripcion;

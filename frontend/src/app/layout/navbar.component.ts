@@ -32,7 +32,7 @@ interface EnlaceNav {
         <a
           routerLink="/"
           class="group flex items-center gap-2.5"
-          aria-label="AgroCorp Mango, inicio"
+          aria-label="AgroCorp Piura, inicio"
           (click)="cerrarMenus()"
         >
           <span
@@ -46,7 +46,7 @@ interface EnlaceNav {
               AgroCorp
             </span>
             <span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-brand-700">
-              Mango
+              Piura
             </span>
           </span>
         </a>
