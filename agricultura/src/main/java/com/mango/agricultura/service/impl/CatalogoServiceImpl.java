@@ -1,5 +1,6 @@
 package com.mango.agricultura.service.impl;
 
+import com.mango.agricultura.dto.CampanaMangoDto;
 import com.mango.agricultura.dto.EtapaFenologicaDto;
 import com.mango.agricultura.dto.EtapaRequestDto;
 import com.mango.agricultura.dto.PlagaEnfermedadDto;
@@ -151,6 +152,9 @@ public class CatalogoServiceImpl implements CatalogoService {
 
     // ---------------- Etapas fenológicas ----------------
 
+    /** Variedad cuya campaña se expone en el home y en /etapas/campana-mango. */
+    public static final String VARIEDAD_CAMPANA = "Kent";
+
     @Override
     @Transactional(readOnly = true)
     public List<EtapaFenologicaDto> listarEtapas(Integer variedadId, String faseFisiologica) {
@@ -158,6 +162,21 @@ public class CatalogoServiceImpl implements CatalogoService {
         return etapaRepository.buscarConFiltros(variedadId, fase).stream()
                 .map(productoMapper::toDto)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CampanaMangoDto listarCampanaMango() {
+        // La campaña de mango es el ciclo de Kent; si aún no existe esa
+        // variedad, se devuelve el catálogo completo de etapas para no ocultar
+        // datos reales ya registrados.
+        List<EtapaFenologica> etapas = variedadRepository.findByNombreIgnoreCase(VARIEDAD_CAMPANA)
+                .map(variedad -> etapaRepository.buscarConFiltros(variedad.getId(), null))
+                .orElseGet(() -> etapaRepository.buscarConFiltros(null, null));
+
+        return CampanaMangoDto.builder()
+                .etapas(etapas.stream().map(productoMapper::toDto).toList())
+                .build();
     }
 
     @Override
@@ -240,5 +259,21 @@ public class CatalogoServiceImpl implements CatalogoService {
         etapa.setRecomendacionesRiego(request.getRecomendacionesRiego());
         etapa.setOrden(request.getOrden());
         etapa.setDiasDuracion(request.getDiasDuracion());
+
+        // Campos opcionales nuevos: null = no modificar (protege a clientes
+        // antiguos que aún no envían estos campos en el PUT); "" = limpiar.
+        if (request.getImagenUrl() != null) {
+            etapa.setImagenUrl(textoOLimpiar(request.getImagenUrl()));
+        }
+        if (request.getRecomendacionesGenerales() != null) {
+            etapa.setRecomendacionesGenerales(textoOLimpiar(request.getRecomendacionesGenerales()));
+        }
+        if (request.getErroresComunes() != null) {
+            etapa.setErroresComunes(textoOLimpiar(request.getErroresComunes()));
+        }
+    }
+
+    private static String textoOLimpiar(String valor) {
+        return StringUtils.hasText(valor) ? valor.trim() : null;
     }
 }

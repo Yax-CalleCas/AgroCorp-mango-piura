@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, map, of } from 'rxjs';
 import { CATEGORIAS_CATALOGO } from '../../core/config/catalogo.config';
 import { WHATSAPP_URL } from '../../core/config/site.config';
 import {
@@ -39,6 +39,10 @@ interface EtapaCampana {
   readonly descripcion: string;
   /** Fase fisiológica real de la etapa (la usa el backend para agrupar insumos). */
   readonly fase: FaseFisiologica | null;
+  readonly imagenUrl: string | null;
+  readonly recomendacionesGenerales: string | null;
+  readonly erroresComunes: string | null;
+  readonly insumosRecomendados: readonly number[];
 }
 
 interface PlagaTarjeta {
@@ -131,11 +135,15 @@ export class HomePage implements OnInit {
   readonly variedadesMango = computed(() => this.variedades().slice(0, 3));
 
   readonly etapasCampana = computed<readonly EtapaCampana[]>(() => {
-    const kent = this.etapas()
-      .filter((etapa) => etapa.nombreVariedad === 'Kent')
+    const todas = this.etapas();
+    const kent = todas.filter((etapa) => etapa.nombreVariedad === 'Kent');
+    // Si el backend aún no tiene la variedad Kent, la campaña cae al
+    // catálogo completo de etapas (mismo criterio que /etapas/campana-mango).
+    const base = (kent.length > 0 ? kent : todas)
+      .slice()
       .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
 
-    return kent.map((etapa) => ({
+    return base.map((etapa) => ({
       id: etapa.id,
       nombre: etapa.nombreEtapa,
       meses: GUIA_ETAPAS[etapa.nombreEtapa]?.meses ?? 'Según monitoreo',
@@ -144,6 +152,10 @@ export class HomePage implements OnInit {
       descripcion:
         etapa.descripcion ??
         'Etapa registrada en la plataforma; revisa el manejo recomendado con un agrónomo.',
+      imagenUrl: etapa.imagenUrl ?? null,
+      recomendacionesGenerales: etapa.recomendacionesGenerales ?? null,
+      erroresComunes: etapa.erroresComunes ?? null,
+      insumosRecomendados: etapa.insumosRecomendados ?? [],
     }));
   });
 
@@ -169,8 +181,10 @@ export class HomePage implements OnInit {
     }
 
     const productos = this.productos();
-    const porEtapa = productos.filter((producto) =>
-      (producto.etapasIds ?? []).includes(etapa.id),
+    const recomendados = etapa.insumosRecomendados;
+    const porEtapa = productos.filter(
+      (producto) =>
+        recomendados.includes(producto.id) || (producto.etapasIds ?? []).includes(etapa.id),
     );
     const base =
       porEtapa.length > 0 || !etapa.fase
@@ -229,8 +243,13 @@ export class HomePage implements OnInit {
       });
 
     this.etapaService
-      .listar()
-      .pipe(finalize(() => this.cargandoEtapas.set(false)))
+      .campanaMango()
+      .pipe(
+        map((respuesta) => respuesta.etapas ?? []),
+        // Compatibilidad: si el endpoint nuevo no responde, usa el listado plano.
+        catchError(() => this.etapaService.listar().pipe(catchError(() => of([])))),
+        finalize(() => this.cargandoEtapas.set(false)),
+      )
       .subscribe({
         next: (data) => this.etapas.set(data),
         error: () => this.etapas.set([]),
@@ -250,9 +269,9 @@ export class HomePage implements OnInit {
   }
 
   /**
-   * Foto real de la variedad Kent registrada en el backend. La etapa fenológica
-   * no tiene campo de imagen propio, así que el panel de la etapa muestra la
-   * foto de la variedad en lugar de una imagen genérica inventada.
+   * Foto de la variedad Kent registrada en el backend. Si la etapa trae su
+   * propia ilustración (`imagenUrl`), el home prioriza esa imagen de etapa;
+   * esta foto queda como respaldo cuando la etapa no tiene imagen.
    */
   readonly fotoKent = computed(() => {
     const kent = this.variedades().find((v) => v.nombre.toLowerCase().includes('kent'));

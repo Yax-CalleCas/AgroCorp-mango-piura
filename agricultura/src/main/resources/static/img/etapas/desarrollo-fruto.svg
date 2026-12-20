@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="titulo desarrollo-desc">
+  <title id="titulo">Desarrollo del fruto del mango</title>
+  <desc id="desarrollo-desc">Ilustración de mangos verdes en crecimiento sobre una rama con hojas.</desc>
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dcefdc"/>
+      <stop offset="0.6" stop-color="#eef0cf"/>
+      <stop offset="1" stop-color="#ecdcb2"/>
+    </linearGradient>
+    <linearGradient id="mango" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9e270"/>
+      <stop offset="0.55" stop-color="#7fb84a"/>
+      <stop offset="1" stop-color="#3f7f3a"/>
+    </linearGradient>
+    <linearGradient id="mango2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d7e77e"/>
+      <stop offset="0.6" stop-color="#8cc253"/>
+      <stop offset="1" stop-color="#4c8c3d"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#cielo)"/>
+  <circle cx="150" cy="108" r="52" fill="#f6c765" opacity="0.7"/>
+  <path d="M0 388 Q210 344 420 386 T800 362 V500 H0 Z" fill="#d3c08a"/>
+  <path d="M0 438 Q230 402 460 432 T800 420 V500 H0 Z" fill="#b2975f" opacity="0.65"/>
+  <path d="M120 452 C232 386 356 322 470 286 C556 258 640 250 720 256" fill="none" stroke="#6b4a2f" stroke-width="17" stroke-linecap="round"/>
+  <path d="M432 304 C404 270 388 242 380 214 C416 232 444 266 458 304 Z" fill="#5f9a4d"/>
+  <path d="M560 268 C590 228 634 206 680 200 C660 240 622 268 574 282 Z" fill="#6fa557"/>
+  <path d="M300 352 C272 330 244 318 214 316 C236 344 266 360 296 364 Z" fill="#5a9549"/>
+  <path d="M420 316 C418 340 420 356 424 370" fill="none" stroke="#6b4a2f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M548 280 C550 304 554 322 560 338" fill="none" stroke="#6b4a2f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M420 366 C378 366 350 402 354 444 C358 484 398 500 434 486 C468 472 476 428 460 396 C452 378 438 366 420 366 Z" fill="url(#mango)"/>
+  <path d="M558 334 C520 338 494 372 498 410 C502 448 538 466 572 452 C604 438 612 398 596 368 C588 350 574 334 558 334 Z" fill="url(#mango2)"/>
+  <path d="M386 398 C386 424 398 446 420 458" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.2"/>
+  <path d="M526 372 C522 396 530 416 548 430" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.18"/>
+  <circle cx="330" cy="132" r="4.5" fill="#f6c765" opacity="0.7"/>
+  <circle cx="690" cy="128" r="4" fill="#f6c765" opacity="0.6"/>
+</svg>

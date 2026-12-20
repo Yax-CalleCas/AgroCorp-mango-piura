@@ -47,6 +47,12 @@ public class ProductoRequestDto {
     @Size(max = 80, message = "La presentación no puede superar 80 caracteres")
     private String presentacion;
 
+    @Size(max = 60, message = "El tamaño de presentación no puede superar 60 caracteres")
+    private String tamanioPresentacion;
+
+    @Size(max = 40, message = "La presentación principal no puede superar 40 caracteres")
+    private String presentacionPrincipal;
+
     @Size(max = 10, message = "La unidad de medida no puede superar 10 caracteres")
     private String unidadMedida;
 

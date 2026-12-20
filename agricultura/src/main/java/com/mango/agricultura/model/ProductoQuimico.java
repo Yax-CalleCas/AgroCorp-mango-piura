@@ -57,6 +57,14 @@ public class ProductoQuimico {
     @Column(length = 80)
     private String presentacion;
 
+    /** Tamaño legible de la presentación, ej. "50 kg", "1000 ml", "100 g", "1 L". */
+    @Column(name = "tamanio_presentacion", length = 60)
+    private String tamanioPresentacion;
+
+    /** Tipo de empaque principal, ej. "Bolsa", "Litro", "Frasco". */
+    @Column(name = "presentacion_principal", length = 40)
+    private String presentacionPrincipal;
+
     /** Unidad base del stock: KG, G, TM, L, ML, UNIDAD. */
     @Column(name = "unidad_medida", length = 10)
     private String unidadMedida;

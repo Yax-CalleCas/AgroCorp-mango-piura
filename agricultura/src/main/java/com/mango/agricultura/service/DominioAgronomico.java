@@ -4,8 +4,11 @@ import com.mango.agricultura.exception.BusinessException;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reglas y catálogos cerrados compartidos por los servicios.
@@ -56,6 +59,14 @@ public final class DominioAgronomico {
 
     /** Niveles de severidad de una plaga o enfermedad. */
     public static final Set<String> NIVELES_RIESGO = Set.of("BAJO", "MEDIO", "ALTO");
+
+    /**
+     * Presentación comercial con envase + tamaño: "Saco 25 kg", "Bidón 1 L",
+     * "Frasco 100 g", "Bolsa 50 kg", "Litro 1 L".
+     */
+    private static final Pattern PATRON_ENVASE = Pattern.compile(
+            "^(saco|bolsa|bid[oó]n|frasco|litro|gal[oó]n|caja|tanque|balde)\\s+(.+)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /**
      * Normaliza una fase fisiológica y falla con 400 si no es válida.
@@ -146,6 +157,48 @@ public final class DominioAgronomico {
             throw new BusinessException("Nivel de riesgo inválido. Valores permitidos: BAJO, MEDIO, ALTO");
         }
         return normalizada;
+    }
+
+    /**
+     * Infiere el tamaño de presentación a partir del texto comercial.
+     * "Saco 50 kg" → "50 kg"; "Polvo" o "Granel" → null (no aplica).
+     */
+    public static String inferirTamanioPresentacion(String presentacion) {
+        if (presentacion == null || presentacion.isBlank()) {
+            return null;
+        }
+        Matcher matcher = PATRON_ENVASE.matcher(presentacion.trim());
+        if (!matcher.matches()) {
+            return null;
+        }
+        String tamanio = matcher.group(2).trim();
+        return tamanio.isEmpty() ? null : tamanio;
+    }
+
+    /**
+     * Infiere el tipo de empaque principal a partir del texto comercial.
+     * "Saco 50 kg" → "Bolsa"; "Bidón 1 L" → "Bidón"; "Polvo" → null.
+     */
+    public static String inferirPresentacionPrincipal(String presentacion) {
+        if (presentacion == null || presentacion.isBlank()) {
+            return null;
+        }
+        Matcher matcher = PATRON_ENVASE.matcher(presentacion.trim());
+        if (!matcher.matches()) {
+            return null;
+        }
+        String envase = matcher.group(1).toLowerCase(Locale.ROOT);
+        return switch (envase) {
+            case "saco", "bolsa" -> "Bolsa";
+            case "bidón" -> "Bidón";
+            case "frasco" -> "Frasco";
+            case "litro" -> "Litro";
+            case "galón" -> "Galón";
+            case "caja" -> "Caja";
+            case "tanque" -> "Tanque";
+            case "balde" -> "Balde";
+            default -> null;
+        };
     }
 
     /** Valida que la unidad de un producto sea válida para conservar el stock. */

@@ -1,5 +1,6 @@
 package com.mango.agricultura.controller;
 
+import com.mango.agricultura.dto.CampanaMangoDto;
 import com.mango.agricultura.dto.EtapaFenologicaDto;
 import com.mango.agricultura.dto.EtapaRequestDto;
 import com.mango.agricultura.dto.PlagaEnfermedadDto;
@@ -94,11 +95,31 @@ public class CatalogoController {
 
     // ---------------- Etapas fenológicas ----------------
 
+    /**
+     * Lista de etapas fenológicas.
+     *
+     * Sin {@code tipo} devuelve el arreglo plano de siempre (compatibilidad).
+     * Con {@code tipo=campana-mango} devuelve el mismo contrato enriquecido que
+     * {@code GET /api/etapas/campana-mango}: {@code {"etapas": [...]}}.
+     */
     @GetMapping("/etapas")
-    public ResponseEntity<List<EtapaFenologicaDto>> etapas(
+    public ResponseEntity<?> etapas(
             @RequestParam(required = false) Integer variedadId,
-            @RequestParam(required = false) String faseFisiologica) {
+            @RequestParam(required = false) String faseFisiologica,
+            @RequestParam(required = false) String tipo) {
+        if (tipo != null && "campana-mango".equalsIgnoreCase(tipo.trim())) {
+            return ResponseEntity.ok(catalogoService.listarCampanaMango());
+        }
         return ResponseEntity.ok(catalogoService.listarEtapas(variedadId, faseFisiologica));
+    }
+
+    /**
+     * Etapas de la campaña de mango (ciclo Kent) con imagen, recomendaciones
+     * generales, errores comunes e IDs de insumos recomendados.
+     */
+    @GetMapping("/etapas/campana-mango")
+    public ResponseEntity<CampanaMangoDto> campanaMango() {
+        return ResponseEntity.ok(catalogoService.listarCampanaMango());
     }
 
     @GetMapping("/etapas/{id}")

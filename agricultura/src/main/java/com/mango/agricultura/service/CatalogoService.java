@@ -1,5 +1,6 @@
 package com.mango.agricultura.service;
 
+import com.mango.agricultura.dto.CampanaMangoDto;
 import com.mango.agricultura.dto.EtapaFenologicaDto;
 import com.mango.agricultura.dto.EtapaRequestDto;
 import com.mango.agricultura.dto.PlagaEnfermedadDto;
@@ -35,6 +36,12 @@ public interface CatalogoService {
     void eliminarPlaga(Integer id);
 
     List<EtapaFenologicaDto> listarEtapas(Integer variedadId, String faseFisiologica);
+
+    /**
+     * Etapas de la campaña de mango (ciclo principal de la variedad Kent),
+     * enriquecidas con imagen, recomendaciones, errores comunes e insumos.
+     */
+    CampanaMangoDto listarCampanaMango();
 
     EtapaFenologicaDto obtenerEtapa(Integer id);
 

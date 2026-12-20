@@ -146,11 +146,26 @@ export interface EtapaFenologica {
   variedadId: number;
   nombreVariedad: string;
   nombreEtapa: string;
+  /** Código operativo estable (BR-FLO01); puede no estar registrado. */
+  codigo?: string | null;
   faseFisiologica: FaseFisiologica;
   descripcion: string | null;
   recomendacionesRiego: string | null;
   orden: number | null;
   diasDuracion: number | null;
+  /** Ilustración de la etapa; null si no hay imagen registrada. */
+  imagenUrl?: string | null;
+  /** Recomendaciones clave de la etapa; null si no hay registro. */
+  recomendacionesGenerales?: string | null;
+  /** Errores comunes a evitar; null si no hay registro. */
+  erroresComunes?: string | null;
+  /** IDs de insumos vinculados a la etapa (vacío si no hay). */
+  insumosRecomendados?: number[] | null;
+}
+
+/** Respuesta de GET /api/etapas/campana-mango. */
+export interface CampanaMangoResponse {
+  etapas: EtapaFenologica[];
 }
 
 export interface EtapaRequest {
@@ -159,6 +174,9 @@ export interface EtapaRequest {
   faseFisiologica: FaseFisiologica;
   descripcion?: string;
   recomendacionesRiego?: string;
+  imagenUrl?: string;
+  recomendacionesGenerales?: string;
+  erroresComunes?: string;
   orden?: number;
   diasDuracion?: number;
 }
@@ -189,6 +207,10 @@ export interface ProductoQuimico {
   categoria: CategoriaInsumo | null;
   composicion: string | null;
   presentacion: string | null;
+  /** Tamaño legible de la presentación (ej. "25 kg", "1 L"); null si no aplica. */
+  tamanioPresentacion?: string | null;
+  /** Empaque principal (ej. "Bolsa", "Bidón"); null si no aplica. */
+  presentacionPrincipal?: string | null;
   unidadMedida: string | null;
   dosisRecomendada: string | null;
   etapaFisiologicaIdeal: FaseFisiologica | null;
@@ -212,6 +234,8 @@ export interface ProductoRequest {
   categoria?: CategoriaInsumo;
   composicion?: string;
   presentacion?: string;
+  tamanioPresentacion?: string;
+  presentacionPrincipal?: string;
   unidadMedida?: string;
   dosisRecomendada?: string;
   etapaFisiologicaIdeal?: FaseFisiologica;

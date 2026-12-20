@@ -74,4 +74,6 @@ public interface ProductoQuimicoRepository extends JpaRepository<ProductoQuimico
 
     @Query("SELECT p FROM ProductoQuimico p WHERE p.activo = true ORDER BY p.nombre")
     List<ProductoQuimico> findActivos();
+
+    Optional<ProductoQuimico> findFirstByNombreIgnoreCase(String nombre);
 }

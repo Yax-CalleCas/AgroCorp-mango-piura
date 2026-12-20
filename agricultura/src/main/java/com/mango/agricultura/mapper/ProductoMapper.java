@@ -31,6 +31,8 @@ public class ProductoMapper {
                 .categoria(producto.getCategoria())
                 .composicion(producto.getComposicion())
                 .presentacion(producto.getPresentacion())
+                .tamanioPresentacion(producto.getTamanioPresentacion())
+                .presentacionPrincipal(producto.getPresentacionPrincipal())
                 .unidadMedida(producto.getUnidadMedida())
                 .dosisRecomendada(producto.getDosisRecomendada())
                 .etapaFisiologicaIdeal(producto.getEtapaFisiologicaIdeal())
@@ -96,7 +98,30 @@ public class ProductoMapper {
                 .recomendacionesRiego(etapa.getRecomendacionesRiego())
                 .orden(etapa.getOrden())
                 .diasDuracion(etapa.getDiasDuracion())
+                .imagenUrl(etapa.getImagenUrl())
+                .recomendacionesGenerales(etapa.getRecomendacionesGenerales())
+                .erroresComunes(etapa.getErroresComunes())
+                .insumosRecomendados(insumosRecomendados(etapa))
                 .build();
+    }
+
+    /**
+     * IDs de los insumos activos vinculados a la etapa. La relación vive en
+     * {@code producto_etapa} (lado propietario: ProductoQuimico.etapas), por lo
+     * que se lee del lado inverso para no duplicar datos.
+     */
+    private List<Integer> insumosRecomendados(EtapaFenologica etapa) {
+        if (etapa.getProductos() == null) {
+            return Collections.emptyList();
+        }
+        return etapa.getProductos().stream()
+                .filter(producto -> producto != null
+                        && producto.getId() != null
+                        && !Boolean.FALSE.equals(producto.getActivo()))
+                .map(ProductoQuimico::getId)
+                .distinct()
+                .sorted()
+                .toList();
     }
 
     private List<Integer> idsPlagas(ProductoQuimico producto) {

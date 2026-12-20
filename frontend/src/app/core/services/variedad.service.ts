@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../config/environment';
 import {
+  CampanaMangoResponse,
   EtapaFenologica,
   EtapaRequest,
   VariedadMango,
@@ -55,6 +56,14 @@ export class EtapaService {
       params = params.set('faseFisiologica', faseFisiologica);
     }
     return this.http.get<EtapaFenologica[]>(this.base, { params });
+  }
+
+  /**
+   * Etapas de la campaña de mango (ciclo Kent) enriquecidas con imagen,
+   * recomendaciones generales, errores comunes e insumos recomendados.
+   */
+  campanaMango(): Observable<CampanaMangoResponse> {
+    return this.http.get<CampanaMangoResponse>(`${this.base}/campana-mango`);
   }
 
   obtener(id: number): Observable<EtapaFenologica> {

@@ -23,6 +23,10 @@ public class ProductoQuimicoDto {
     private String categoria;
     private String composicion;
     private String presentacion;
+    /** Tamaño legible de la presentación, ej. "50 kg", "100 g", "1 L"; null si no aplica. */
+    private String tamanioPresentacion;
+    /** Tipo de empaque principal, ej. "Bolsa", "Litro", "Frasco"; null si no aplica. */
+    private String presentacionPrincipal;
     private String unidadMedida;
     private String dosisRecomendada;
     private String etapaFisiologicaIdeal;

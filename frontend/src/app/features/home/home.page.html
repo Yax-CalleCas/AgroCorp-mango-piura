@@ -166,20 +166,58 @@
               <p class="etapa-activa__eyebrow">{{ etapa.meses }} · Temporada Kent</p>
               <h3 class="etapa-activa__titulo">{{ etapa.nombre }}</h3>
               <p class="etapa-activa__texto">{{ etapa.descripcion }}</p>
+
+              <div class="mt-3 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-brand-800">
+                  Recomendaciones generales
+                </p>
+                @if (etapa.recomendacionesGenerales) {
+                  <p class="mt-1 text-[12px] leading-relaxed text-brand-950">
+                    {{ etapa.recomendacionesGenerales }}
+                  </p>
+                } @else {
+                  <p class="mt-1 text-[12px] italic leading-relaxed text-slate-500">
+                    Sin recomendaciones generales registradas para esta etapa.
+                  </p>
+                }
+              </div>
+
+              <div class="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  Errores comunes
+                </p>
+                @if (etapa.erroresComunes) {
+                  <p class="mt-1 text-[12px] leading-relaxed text-amber-950">
+                    {{ etapa.erroresComunes }}
+                  </p>
+                } @else {
+                  <p class="mt-1 text-[12px] italic leading-relaxed text-slate-500">
+                    Sin errores comunes registrados para esta etapa.
+                  </p>
+                }
+              </div>
+
               <a routerLink="/asesoramiento" class="enlace">
                 Ver manejo
                 <app-icon name="arrow-right" [tamano]="13" />
               </a>
             </div>
-            @if (fotoKent(); as foto) {
+            @if (etapa.imagenUrl || fotoKent()) {
               <figure class="etapa-activa__foto">
                 <app-imagen
-                  [src]="img.resolver(foto)"
-                  alt="Mango de la variedad Kent"
+                  [src]="img.resolver(etapa.imagenUrl ?? fotoKent())"
+                  [alt]="
+                    etapa.imagenUrl
+                      ? 'Etapa ' + etapa.nombre + ' del cultivo de mango'
+                      : 'Mango de la variedad Kent'
+                  "
                   contenedor="h-44 w-full sm:h-52"
                   [zoom]="false"
                 />
-                <figcaption class="etapa-activa__pie">Variedad Kent · {{ etapa.meses }}</figcaption>
+                <figcaption class="etapa-activa__pie">
+                  {{ etapa.imagenUrl ? 'Etapa ' + etapa.nombre : 'Variedad Kent' }} ·
+                  {{ etapa.meses }}
+                </figcaption>
               </figure>
             }
           </div>

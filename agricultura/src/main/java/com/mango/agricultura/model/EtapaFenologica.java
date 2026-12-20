@@ -46,6 +46,23 @@ public class EtapaFenologica {
     @Column(name = "dias_duracion")
     private Integer diasDuracion;
 
+    /** URL de la ilustración de la etapa (S3, CDN o ruta local como /img/etapas/...). */
+    @Column(name = "imagen_url", length = 500)
+    private String imagenUrl;
+
+    /** Recomendaciones clave para el agricultor durante esta fase. */
+    @Column(name = "recomendaciones_generales", columnDefinition = "TEXT")
+    private String recomendacionesGenerales;
+
+    /** Advertencias de qué NO hacer en esta fase. */
+    @Column(name = "errores_comunes", columnDefinition = "TEXT")
+    private String erroresComunes;
+
+    /**
+     * Insumos asociados a la etapa (lado inverso de la relación ManyToMany).
+     * El DTO expone sus IDs como {@code insumosRecomendados}; no se duplica en
+     * una columna para que la fuente de verdad sea {@code producto_etapa}.
+     */
     @ManyToMany(mappedBy = "etapas")
     private List<ProductoQuimico> productos;
 }

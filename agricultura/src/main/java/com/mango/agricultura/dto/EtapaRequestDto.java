@@ -30,6 +30,12 @@ public class EtapaRequestDto {
 
     private String recomendacionesRiego;
 
+    private String imagenUrl;
+
+    private String recomendacionesGenerales;
+
+    private String erroresComunes;
+
     @Min(value = 1, message = "El orden inicia en 1")
     private Integer orden;
 

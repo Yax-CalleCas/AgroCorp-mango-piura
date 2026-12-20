@@ -820,6 +820,8 @@ export class InsumoDetallePage implements OnInit {
     if (!p) return [];
     return [
       { etiqueta: 'Presentación', valor: p.presentacion ?? '—' },
+      { etiqueta: 'Tamaño de presentación', valor: p.tamanioPresentacion ?? '—' },
+      { etiqueta: 'Empaque principal', valor: p.presentacionPrincipal ?? '—' },
       { etiqueta: 'Unidad de stock', valor: p.unidadMedida ?? '—' },
       { etiqueta: 'Dosis recomendada', valor: p.dosisRecomendada ?? '—' },
       {

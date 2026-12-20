@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Catálogo de insumos con filtros por categoría, plaga, etapa y fase fisiológica.
@@ -139,7 +140,29 @@ public class ProductoServiceImpl implements ProductoService {
                 ? request.getTipo().trim().toUpperCase() : null);
         producto.setCategoria(DominioAgronomico.normalizarCategoria(request.getCategoria()));
         producto.setComposicion(request.getComposicion());
-        producto.setPresentacion(request.getPresentacion());
+
+        // Presentación: tamaño y empaque principal son opcionales.
+        // null = conservar (o inferir si cambió la presentación); "" = limpiar.
+        String presentacion = textoOLimpiar(request.getPresentacion());
+        boolean cambioPresentacion = !Objects.equals(producto.getPresentacion(), presentacion);
+        producto.setPresentacion(presentacion);
+
+        if (request.getTamanioPresentacion() != null) {
+            producto.setTamanioPresentacion(textoOLimpiar(request.getTamanioPresentacion()));
+        }
+        if (request.getPresentacionPrincipal() != null) {
+            producto.setPresentacionPrincipal(textoOLimpiar(request.getPresentacionPrincipal()));
+        }
+        if (producto.getTamanioPresentacion() == null
+                || (cambioPresentacion && request.getTamanioPresentacion() == null)) {
+            producto.setTamanioPresentacion(
+                    DominioAgronomico.inferirTamanioPresentacion(producto.getPresentacion()));
+        }
+        if (producto.getPresentacionPrincipal() == null
+                || (cambioPresentacion && request.getPresentacionPrincipal() == null)) {
+            producto.setPresentacionPrincipal(
+                    DominioAgronomico.inferirPresentacionPrincipal(producto.getPresentacion()));
+        }
 
         String unidad = DominioAgronomico.normalizarUnidad(request.getUnidadMedida());
         DominioAgronomico.validarCompatibilidadUnidad(producto.getCategoria(), unidad);
@@ -229,6 +252,10 @@ public class ProductoServiceImpl implements ProductoService {
                     .orElseThrow(() -> new ResourceNotFoundException("Plaga o enfermedad", id)));
         }
         return resultado;
+    }
+
+    private static String textoOLimpiar(String valor) {
+        return StringUtils.hasText(valor) ? valor.trim() : null;
     }
 
     private List<EtapaFenologica> resolverEtapas(List<Integer> ids) {

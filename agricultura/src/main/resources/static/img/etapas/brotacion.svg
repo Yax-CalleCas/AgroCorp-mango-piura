@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="titulo brotacion-desc">
+  <title id="titulo">Brotación del mango</title>
+  <desc id="brotacion-desc">Ilustración de brotes tiernos verdes que emergen de una rama podada del mango.</desc>
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f5e1"/>
+      <stop offset="0.65" stop-color="#f7f4df"/>
+      <stop offset="1" stop-color="#f3e3bf"/>
+    </linearGradient>
+    <linearGradient id="hoja" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7fc25a"/>
+      <stop offset="1" stop-color="#3d8a3c"/>
+    </linearGradient>
+    <linearGradient id="hoja2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a4d86b"/>
+      <stop offset="1" stop-color="#4e9a45"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#cielo)"/>
+  <circle cx="640" cy="110" r="58" fill="#f9c74f" opacity="0.85"/>
+  <circle cx="640" cy="110" r="86" fill="#f9c74f" opacity="0.2"/>
+  <path d="M0 380 Q160 320 330 372 T800 350 V500 H0 Z" fill="#d9c79a"/>
+  <path d="M0 420 Q210 380 420 415 T800 405 V500 H0 Z" fill="#b99e6b" opacity="0.7"/>
+  <path d="M330 430 C350 350 330 300 348 250 C360 216 390 210 420 222" fill="none" stroke="#6b4a2f" stroke-width="16" stroke-linecap="round"/>
+  <path d="M348 268 C310 240 268 236 232 246 C270 270 310 284 348 282 Z" fill="url(#hoja)"/>
+  <path d="M352 252 C392 208 444 198 486 210 C446 246 400 262 352 268 Z" fill="url(#hoja2)"/>
+  <path d="M356 236 C350 190 362 160 384 134 C400 170 394 210 368 244 Z" fill="#8fd05e"/>
+  <path d="M232 246 C274 249 312 262 348 280" fill="none" stroke="#2f6f31" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+  <path d="M486 210 C440 214 394 234 352 266" fill="none" stroke="#2f6f31" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+  <circle cx="204" cy="150" r="5" fill="#f9c74f" opacity="0.8"/>
+  <circle cx="248" cy="102" r="3.5" fill="#f9c74f" opacity="0.6"/>
+  <circle cx="520" cy="132" r="4" fill="#f9c74f" opacity="0.7"/>
+</svg>

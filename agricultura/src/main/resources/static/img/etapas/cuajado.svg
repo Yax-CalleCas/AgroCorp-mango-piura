@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="titulo cuajado-desc">
+  <title id="titulo">Cuajado de fruto del mango</title>
+  <desc id="cuajado-desc">Ilustración de pequeños frutos verdes recién cuajados colgando de una rama de mango.</desc>
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e6f4e2"/>
+      <stop offset="0.62" stop-color="#f4f2d8"/>
+      <stop offset="1" stop-color="#efe0b8"/>
+    </linearGradient>
+    <linearGradient id="fruto" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a8dd6f"/>
+      <stop offset="1" stop-color="#4f9a3f"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#cielo)"/>
+  <circle cx="642" cy="112" r="56" fill="#f7c45a" opacity="0.8"/>
+  <circle cx="642" cy="112" r="86" fill="#f7c45a" opacity="0.18"/>
+  <path d="M0 392 Q190 338 380 384 T800 360 V500 H0 Z" fill="#d8c692"/>
+  <path d="M0 436 Q220 396 440 428 T800 414 V500 H0 Z" fill="#b89c66" opacity="0.65"/>
+  <path d="M210 446 C300 380 396 318 480 284 C556 254 628 246 692 250" fill="none" stroke="#6b4a2f" stroke-width="16" stroke-linecap="round"/>
+  <path d="M452 300 C430 290 404 288 380 296 C404 314 430 320 456 316 Z" fill="#5f9a4d"/>
+  <path d="M562 266 C590 232 630 214 672 210 C650 244 616 268 576 278 Z" fill="#6fa557"/>
+  <path d="M382 318 C380 334 380 346 380 356" fill="none" stroke="#6b4a2f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M486 296 C486 312 488 324 490 334" fill="none" stroke="#6b4a2f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M590 272 C590 286 592 296 594 304" fill="none" stroke="#6b4a2f" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="378" cy="382" rx="26" ry="34" fill="url(#fruto)" transform="rotate(-10 378 382)"/>
+  <ellipse cx="490" cy="362" rx="31" ry="40" fill="url(#fruto)" transform="rotate(6 490 362)"/>
+  <ellipse cx="596" cy="328" rx="24" ry="31" fill="url(#fruto)" transform="rotate(-4 596 328)"/>
+  <ellipse cx="486" cy="336" rx="9" ry="14" fill="#ffffff" opacity="0.22" transform="rotate(20 486 336)"/>
+  <ellipse cx="374" cy="360" rx="7" ry="11" fill="#ffffff" opacity="0.2" transform="rotate(20 374 360)"/>
+  <circle cx="248" cy="140" r="4.5" fill="#f7c45a" opacity="0.7"/>
+  <circle cx="300" cy="104" r="3.5" fill="#f7c45a" opacity="0.55"/>
+</svg>

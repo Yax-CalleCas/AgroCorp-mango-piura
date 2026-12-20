@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="titulo floracion-desc">
+  <title id="titulo">Floración del mango</title>
+  <desc id="floracion-desc">Ilustración de una panícula floral con flores blancas y crema sobre una rama de mango.</desc>
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdf3dc"/>
+      <stop offset="0.6" stop-color="#fbe6c2"/>
+      <stop offset="1" stop-color="#f2d3a0"/>
+    </linearGradient>
+    <g id="flor">
+      <ellipse cx="0" cy="-11" rx="6" ry="11" fill="#fffdf7"/>
+      <ellipse cx="10.5" cy="-3.4" rx="6" ry="11" transform="rotate(72 10.5 -3.4)" fill="#fff8ea"/>
+      <ellipse cx="6.5" cy="8.9" rx="6" ry="11" transform="rotate(144 6.5 8.9)" fill="#fffdf7"/>
+      <ellipse cx="-6.5" cy="8.9" rx="6" ry="11" transform="rotate(216 -6.5 8.9)" fill="#fff8ea"/>
+      <ellipse cx="-10.5" cy="-3.4" rx="6" ry="11" transform="rotate(288 -10.5 -3.4)" fill="#fffdf7"/>
+      <circle cx="0" cy="0" r="4" fill="#f4b942"/>
+    </g>
+  </defs>
+  <rect width="800" height="500" fill="url(#cielo)"/>
+  <circle cx="160" cy="110" r="54" fill="#f6b562" opacity="0.55"/>
+  <path d="M0 400 Q220 350 430 392 T800 372 V500 H0 Z" fill="#d7b97f"/>
+  <path d="M0 440 Q240 400 470 432 T800 420 V500 H0 Z" fill="#b0915c" opacity="0.65"/>
+  <path d="M260 452 C320 392 392 330 470 290 C540 254 600 240 664 236" fill="none" stroke="#6b4a2f" stroke-width="15" stroke-linecap="round"/>
+  <path d="M470 290 C448 244 450 196 474 158" fill="none" stroke="#6b4a2f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M520 266 C548 222 594 194 640 182" fill="none" stroke="#6b4a2f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M410 330 C378 292 356 266 324 246" fill="none" stroke="#6b4a2f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M420 310 C444 292 470 284 496 282 C480 302 452 314 420 318 Z" fill="#6fa557"/>
+  <path d="M350 380 C322 352 300 340 272 334 C294 364 322 380 350 388 Z" fill="#5f9a4d"/>
+  <use href="#flor" transform="translate(474 150) scale(1.35)"/>
+  <use href="#flor" transform="translate(446 184) scale(1.05)"/>
+  <use href="#flor" transform="translate(500 190) scale(1.1)"/>
+  <use href="#flor" transform="translate(356 236) scale(1.15)"/>
+  <use href="#flor" transform="translate(322 232) scale(0.95)"/>
+  <use href="#flor" transform="translate(384 268) scale(0.9)"/>
+  <use href="#flor" transform="translate(640 176) scale(1.2)"/>
+  <use href="#flor" transform="translate(600 160) scale(0.95)"/>
+  <use href="#flor" transform="translate(664 206) scale(1)"/>
+  <use href="#flor" transform="translate(548 228) scale(0.9)"/>
+  <circle cx="452" cy="128" r="6" fill="#f4b942" opacity="0.8"/>
+  <circle cx="536" cy="176" r="5" fill="#f4b942" opacity="0.75"/>
+</svg>

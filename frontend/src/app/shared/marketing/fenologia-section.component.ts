@@ -217,11 +217,55 @@ import { ImagenComponent } from '../ui/imagen.component';
                         </span>
                       </div>
 
+                      <app-imagen
+                        class="mt-4 block overflow-hidden rounded-xl border border-ink-200/70"
+                        [src]="img.resolver(etapa.imagenUrl)"
+                        [alt]="'Etapa ' + etapa.nombreEtapa + ' del cultivo de mango'"
+                        contenedor="h-40 w-full sm:h-44"
+                        ajuste="object-cover"
+                      />
+
                       @if (etapa.descripcion) {
                         <p class="mt-2 text-[12px] leading-relaxed text-ink-600">
                           {{ etapa.descripcion }}
                         </p>
                       }
+
+                      <div class="mt-3 rounded-xl border border-brand-200/70 bg-brand-50/70 px-3 py-2.5">
+                        <p
+                          class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-brand-800"
+                        >
+                          <app-icon name="clipboard" [tamano]="11" />
+                          Recomendaciones generales
+                        </p>
+                        @if (etapa.recomendacionesGenerales) {
+                          <p class="mt-1 text-[11px] leading-relaxed text-brand-950">
+                            {{ etapa.recomendacionesGenerales }}
+                          </p>
+                        } @else {
+                          <p class="mt-1 text-[11px] italic leading-relaxed text-ink-400">
+                            Sin recomendaciones generales registradas para esta etapa.
+                          </p>
+                        }
+                      </div>
+
+                      <div class="mt-2.5 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-2.5">
+                        <p
+                          class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-800"
+                        >
+                          <app-icon name="alert" [tamano]="11" />
+                          Errores comunes
+                        </p>
+                        @if (etapa.erroresComunes) {
+                          <p class="mt-1 text-[11px] leading-relaxed text-amber-950">
+                            {{ etapa.erroresComunes }}
+                          </p>
+                        } @else {
+                          <p class="mt-1 text-[11px] italic leading-relaxed text-ink-400">
+                            Sin errores comunes registrados para esta etapa.
+                          </p>
+                        }
+                      </div>
 
                       @if (etapa.recomendacionesRiego) {
                         <div class="mt-3 rounded-xl border border-sky-200/70 bg-sky-50 px-3 py-2.5">

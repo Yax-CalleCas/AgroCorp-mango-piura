@@ -80,6 +80,10 @@ import { ImagenComponent } from './imagen.component';
             <app-icon name="flask" [tamano]="12" class="shrink-0 text-brand-600" />
             <span class="truncate">{{ resumen() }}</span>
           </p>
+          <p class="mt-1 flex items-center gap-1.5 text-[10px] leading-snug text-ink-400">
+            <app-icon name="package" [tamano]="11" class="shrink-0" />
+            <span class="truncate">{{ presentacionResumen() }}</span>
+          </p>
 
           <div class="mt-auto flex items-end justify-between gap-2 border-t border-ink-100 pt-3">
             <div>
@@ -128,6 +132,11 @@ import { ImagenComponent } from './imagen.component';
               {{ producto().composicion }}
             </p>
           }
+
+          <p class="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-ink-500">
+            <app-icon name="package" [tamano]="12" class="mt-0.5 shrink-0 text-brand-600" />
+            <span>{{ presentacionResumen() }}</span>
+          </p>
 
           <p class="mt-2 line-clamp-2 text-[12px] leading-relaxed text-ink-500">
             {{ producto().descripcion ?? 'Ficha técnica disponible en el catálogo.' }}
@@ -215,6 +224,21 @@ export class ProductCardComponent {
       'Ficha técnica disponible en el catálogo.',
   );
 
+  /**
+   * Presentación legible: prioriza empaque y tamaño registrados y, si faltan,
+   * cae al texto comercial; sin ningún dato muestra un marcador honesto.
+   */
+  readonly presentacionResumen = computed(() => {
+    const producto = this.producto();
+    const partes = [producto.presentacionPrincipal, producto.tamanioPresentacion].filter(
+      (parte): parte is string => !!parte?.trim(),
+    );
+    if (partes.length > 0) {
+      return partes.join(' · ');
+    }
+    return producto.presentacion?.trim() || 'Presentación no registrada';
+  });
+
   readonly beneficios = computed(() => {
     const producto = this.producto();
     const items: string[] = [];
@@ -222,9 +246,7 @@ export class ProductCardComponent {
     if (producto.composicion) {
       items.push(`Composición: ${producto.composicion}`);
     }
-    if (producto.presentacion) {
-      items.push(`Presentación: ${producto.presentacion}`);
-    }
+    items.push(`Presentación: ${this.presentacionResumen()}`);
     if (producto.etapaFisiologicaIdeal) {
       items.push(
         `Fase ideal: ${
