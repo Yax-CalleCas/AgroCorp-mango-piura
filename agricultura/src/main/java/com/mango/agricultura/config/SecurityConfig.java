@@ -70,6 +70,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/variedades/**", "/api/plagas/**", "/api/etapas/**")
                         .hasRole("ADMIN")
 
+                        // Subida de imágenes del catálogo (etapas, productos, variedades, plagas)
+                        .requestMatchers(HttpMethod.POST, "/api/imagenes/**")
+                        .hasAnyRole("ADMIN", "AGRONOMO")
+
                         // Insumos
                         .requestMatchers(HttpMethod.POST, "/api/productos/**").hasAnyRole("ADMIN", "AGRONOMO")
                         .requestMatchers(HttpMethod.PUT, "/api/productos/**").hasAnyRole("ADMIN", "AGRONOMO")

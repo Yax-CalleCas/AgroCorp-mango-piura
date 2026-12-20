@@ -18,7 +18,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
@@ -118,6 +124,52 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST,
                 "El parámetro '" + ex.getName() + "' tiene un formato inválido",
                 request, null, "PARAMETRO_INVALIDO");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponseDto> handleMaxUpload(MaxUploadSizeExceededException ex,
+                                                            HttpServletRequest request) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE,
+                "La imagen supera el tamaño máximo permitido (5 MB).",
+                request, null, "ARCHIVO_DEMASIADO_GRANDE");
+    }
+
+    /**
+     * Ruta inexistente: antes caía en el manejador genérico y devolvía 500,
+     * lo que ocultaba errores de integración (por ejemplo un endpoint que
+     * todavía no está desplegado).
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponseDto> handleNoEncontrado(NoResourceFoundException ex,
+                                                               HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND,
+                "El recurso solicitado no existe.",
+                request, null, "NO_ENCONTRADO");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponseDto> handleMetodoNoSoportado(
+            HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED,
+                "El método HTTP " + ex.getMethod() + " no está permitido en esta ruta.",
+                request, null, "METODO_NO_PERMITIDO");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponseDto> handleTipoNoSoportado(
+            HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                "El tipo de contenido enviado no es compatible con esta operación.",
+                request, null, "TIPO_NO_SOPORTADO");
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<ErrorResponseDto> handleMultipart(Exception ex, HttpServletRequest request) {
+        log.warn("Petición multipart inválida en {} {}: {}", request.getMethod(),
+                request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST,
+                "La petición de archivo está incompleta o mal formada.",
+                request, null, "MULTIPART_INVALIDO");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

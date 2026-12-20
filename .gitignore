@@ -4,6 +4,10 @@
 
 # --- Backend (Maven / Spring Boot) ---
 agricultura/target/
+# Imágenes subidas desde el panel; se sirven en /img/** pero no se versionan.
+agricultura/uploads/
+Backend API/uploads/
+uploads/
 agricultura/.mvn/wrapper/maven-wrapper.jar
 agricultura/.idea/
 agricultura/*.iml

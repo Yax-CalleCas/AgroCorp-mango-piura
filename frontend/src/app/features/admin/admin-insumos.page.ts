@@ -12,6 +12,7 @@ import {
 } from '../../core/models/api.models';
 import { SolesPipe } from '../../shared/pipes/formato.pipes';
 import { ImagenComponent } from '../../shared/ui/imagen.component';
+import { SubirImagenComponent } from '../../shared/ui/subir-imagen.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
@@ -27,6 +28,7 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
     ReactiveFormsModule,
     SolesPipe,
     ImagenComponent,
+    SubirImagenComponent,
     EmptyStateComponent,
     IconComponent,
     ModalComponent,
@@ -201,24 +203,15 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
     >
       <form class="space-y-5" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
         <!-- Imagen -->
-        <div class="flex items-center gap-4 rounded-xl border border-ink-200/70 bg-ink-50/50 p-4">
-          <app-imagen
-            [src]="img.resolver(form.controls.imagenUrl.value)"
-            alt="Vista previa"
-            contenedor="h-20 w-20 shrink-0 rounded-lg"
-            [zoom]="false"
+        <div>
+          <span class="label">Imagen del insumo</span>
+          <app-subir-imagen
+            carpeta="productos"
+            etiqueta="el insumo"
+            marcador="/img/productos/mi-producto.jpg"
+            [valor]="form.controls.imagenUrl.value"
+            (valorCambiado)="form.controls.imagenUrl.setValue($event ?? '')"
           />
-          <div class="min-w-0 flex-1">
-            <label for="imagenUrl" class="label">URL de la imagen</label>
-            <input
-              id="imagenUrl"
-              type="text"
-              class="field"
-              formControlName="imagenUrl"
-              placeholder="/img/productos/mi-producto.jpg"
-            />
-            <p class="hint">Las imágenes del sistema se sirven desde el backend.</p>
-          </div>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">

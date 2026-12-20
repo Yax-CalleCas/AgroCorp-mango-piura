@@ -18,6 +18,7 @@ import com.mango.agricultura.repository.PlagaEnfermedadRepository;
 import com.mango.agricultura.repository.VariedadMangoRepository;
 import com.mango.agricultura.service.CatalogoService;
 import com.mango.agricultura.service.DominioAgronomico;
+import com.mango.agricultura.service.ImagenStorageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Catálogos agronómicos. Las lecturas son públicas y las escrituras
@@ -38,6 +40,7 @@ public class CatalogoServiceImpl implements CatalogoService {
     private final PlagaEnfermedadRepository plagaRepository;
     private final EtapaFenologicaRepository etapaRepository;
     private final ProductoMapper productoMapper;
+    private final ImagenStorageService imagenStorage;
 
     // ---------------- Variedades ----------------
 
@@ -205,15 +208,26 @@ public class CatalogoServiceImpl implements CatalogoService {
     @Transactional
     public EtapaFenologicaDto actualizarEtapa(Integer id, EtapaRequestDto request) {
         EtapaFenologica etapa = buscarEtapa(id);
+        String imagenAnterior = etapa.getImagenUrl();
+
         etapa.setVariedad(buscarVariedad(request.getVariedadId()));
         aplicarDatos(etapa, request);
-        return productoMapper.toDto(etapaRepository.save(etapa));
+
+        EtapaFenologica guardada = etapaRepository.save(etapa);
+        // Si la imagen cambió y la anterior era una subida del panel, se borra
+        // para no acumular archivos huérfanos en el servidor.
+        if (!Objects.equals(imagenAnterior, guardada.getImagenUrl())) {
+            imagenStorage.eliminar(imagenAnterior);
+        }
+        return productoMapper.toDto(guardada);
     }
 
     @Override
     @Transactional
     public void eliminarEtapa(Integer id) {
-        etapaRepository.delete(buscarEtapa(id));
+        EtapaFenologica etapa = buscarEtapa(id);
+        etapaRepository.delete(etapa);
+        imagenStorage.eliminar(etapa.getImagenUrl());
     }
 
     // ---------------- Apoyo ----------------

@@ -14,6 +14,9 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { ImagenComponent } from '../../shared/ui/imagen.component';
+import { SubirImagenComponent } from '../../shared/ui/subir-imagen.component';
+import { ImagenService } from '../../core/services/imagen.service';
 
 /**
  * CRUD de plagas y enfermedades de la base fitosanitaria.
@@ -26,6 +29,8 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
     IconComponent,
     ModalComponent,
     EmptyStateComponent,
+    ImagenComponent,
+    SubirImagenComponent,
   ],
   template: `
     <div class="space-y-5">
@@ -72,6 +77,15 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           @for (plaga of plagas(); track plaga.id) {
             <article class="card group flex flex-col p-5 transition duration-300 hover:shadow-[var(--shadow-lift)]">
+              @if (plaga.imagenReferencia) {
+                <app-imagen
+                  [src]="img.resolver(plaga.imagenReferencia)"
+                  [alt]="plaga.nombre"
+                  contenedor="mb-3 h-28 w-full rounded-lg"
+                  [zoom]="false"
+                  [esqueleto]="false"
+                />
+              }
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <h2 class="truncate text-[13px] font-bold text-ink-900">{{ plaga.nombre }}</h2>
@@ -169,6 +183,17 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
           ></textarea>
         </div>
 
+        <div>
+          <span class="label">Imagen de referencia</span>
+          <app-subir-imagen
+            carpeta="plagas"
+            etiqueta="la plaga"
+            marcador="/img/plagas/antracnosis.jpg"
+            [valor]="form.controls.imagenReferencia.value"
+            (valorCambiado)="form.controls.imagenReferencia.setValue($event ?? '')"
+          />
+        </div>
+
         <div class="modal-actions">
           <button type="button" class="btn-secondary" (click)="cerrar()">Cancelar</button>
           <button type="submit" class="btn-primary" [disabled]="guardando()">
@@ -190,6 +215,8 @@ export class AdminPlagasPage implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
 
+  readonly img = inject(ImagenService);
+
   readonly plagas = signal<PlagaEnfermedad[]>([]);
   readonly cargando = signal(true);
   readonly modalAbierto = signal(false);
@@ -201,6 +228,7 @@ export class AdminPlagasPage implements OnInit {
     tipo: ['Plaga', Validators.required],
     nivelRiesgo: [''],
     sintomasDescripcion: [''],
+    imagenReferencia: [''],
   });
 
   ngOnInit(): void {
@@ -221,7 +249,13 @@ export class AdminPlagasPage implements OnInit {
 
   abrirCrear(): void {
     this.editando.set(null);
-    this.form.reset({ nombre: '', tipo: 'Plaga', nivelRiesgo: '', sintomasDescripcion: '' });
+    this.form.reset({
+      nombre: '',
+      tipo: 'Plaga',
+      nivelRiesgo: '',
+      sintomasDescripcion: '',
+      imagenReferencia: '',
+    });
     this.modalAbierto.set(true);
   }
 
@@ -232,6 +266,7 @@ export class AdminPlagasPage implements OnInit {
       tipo: plaga.tipo,
       nivelRiesgo: plaga.nivelRiesgo ?? '',
       sintomasDescripcion: plaga.sintomasDescripcion ?? '',
+      imagenReferencia: plaga.imagenReferencia ?? '',
     });
     this.modalAbierto.set(true);
   }
@@ -255,6 +290,7 @@ export class AdminPlagasPage implements OnInit {
       tipo: v.tipo,
       nivelRiesgo: (v.nivelRiesgo || undefined) as NivelRiesgo | undefined,
       sintomasDescripcion: v.sintomasDescripcion || undefined,
+      imagenReferencia: v.imagenReferencia.trim(),
     };
 
     this.guardando.set(true);
@@ -315,6 +351,8 @@ export class AdminPlagasPage implements OnInit {
     IconComponent,
     ModalComponent,
     EmptyStateComponent,
+    ImagenComponent,
+    SubirImagenComponent,
   ],
   template: `
     <div class="space-y-5">
@@ -396,7 +434,20 @@ export class AdminPlagasPage implements OnInit {
                         {{ etapa.orden ?? '—' }}
                       </span>
                     </td>
-                    <td class="text-[12px] font-semibold text-ink-900">{{ etapa.nombreEtapa }}</td>
+                    <td>
+                      <div class="flex items-center gap-2.5">
+                        <app-imagen
+                          [src]="img.resolver(etapa.imagenUrl)"
+                          [alt]="'Etapa ' + etapa.nombreEtapa"
+                          contenedor="h-9 w-9 shrink-0 rounded-md"
+                          [zoom]="false"
+                          [esqueleto]="false"
+                        />
+                        <span class="text-[12px] font-semibold text-ink-900">
+                          {{ etapa.nombreEtapa }}
+                        </span>
+                      </div>
+                    </td>
                     <td class="text-[12px] text-ink-600">{{ etapa.nombreVariedad }}</td>
                     <td>
                       <span
@@ -473,6 +524,17 @@ export class AdminPlagasPage implements OnInit {
             }
           </div>
 
+          <div class="sm:col-span-2">
+            <span class="label">Imagen de la etapa</span>
+            <app-subir-imagen
+              carpeta="etapas"
+              etiqueta="la etapa"
+              marcador="/img/etapas/mi-etapa.jpg"
+              [valor]="form.controls.imagenUrl.value"
+              (valorCambiado)="form.controls.imagenUrl.setValue($event ?? '')"
+            />
+          </div>
+
           <div>
             <label for="faseFisiologica" class="label">Fase fisiológica *</label>
             <select id="faseFisiologica" class="field" formControlName="faseFisiologica">
@@ -542,6 +604,8 @@ export class AdminEtapasPage implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
 
+  readonly img = inject(ImagenService);
+
   readonly etapas = signal<EtapaFenologica[]>([]);
   readonly variedades = signal<VariedadMango[]>([]);
   readonly cargando = signal(true);
@@ -558,6 +622,7 @@ export class AdminEtapasPage implements OnInit {
     diasDuracion: [30, Validators.min(1)],
     descripcion: [''],
     recomendacionesRiego: [''],
+    imagenUrl: [''],
   });
 
   ngOnInit(): void {
@@ -590,6 +655,7 @@ export class AdminEtapasPage implements OnInit {
       diasDuracion: 30,
       descripcion: '',
       recomendacionesRiego: '',
+      imagenUrl: '',
     });
     this.modalAbierto.set(true);
   }
@@ -604,6 +670,7 @@ export class AdminEtapasPage implements OnInit {
       diasDuracion: etapa.diasDuracion ?? 30,
       descripcion: etapa.descripcion ?? '',
       recomendacionesRiego: etapa.recomendacionesRiego ?? '',
+      imagenUrl: etapa.imagenUrl ?? '',
     });
     this.modalAbierto.set(true);
   }
@@ -630,6 +697,8 @@ export class AdminEtapasPage implements OnInit {
       diasDuracion: Number(v.diasDuracion),
       descripcion: v.descripcion || undefined,
       recomendacionesRiego: v.recomendacionesRiego || undefined,
+      // Cadena vacía = quitar la imagen (el backend distingue null de "").
+      imagenUrl: v.imagenUrl.trim(),
     };
 
     this.guardando.set(true);

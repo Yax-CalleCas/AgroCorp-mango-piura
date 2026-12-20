@@ -181,6 +181,15 @@ export interface EtapaRequest {
   diasDuracion?: number;
 }
 
+/** Respuesta de POST /api/imagenes/{carpeta} al subir una imagen desde el equipo. */
+export interface ImagenSubida {
+  /** Ruta pública relativa al backend, ej. "/img/etapas/8f3c.jpg". */
+  url: string;
+  nombre: string;
+  bytes: number;
+  tipo: string;
+}
+
 export interface PlagaEnfermedad {
   id: number;
   nombre: string;

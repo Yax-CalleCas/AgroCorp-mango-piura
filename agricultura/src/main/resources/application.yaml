@@ -1,6 +1,10 @@
 app:
   seed:
     enabled: ${APP_SEED_ENABLED:true}
+  imagenes:
+    # Carpeta donde el panel guarda las imágenes subidas; se sirve en /img/**.
+    dir: ${APP_IMAGENES_DIR:uploads}
+    max-mb: ${APP_IMAGENES_MAX_MB:5}
   jwt:
     # En producción definir JWT_SECRET (mínimo 32 caracteres).
     secret: ${JWT_SECRET:cambia-esta-clave-secreta-de-desarrollo-de-32-caracteres}
@@ -48,6 +52,12 @@ server:
 spring:
   application:
     name: agricultura
+
+  # Límite de subida de imágenes desde el panel de administración.
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/agricultura?sslmode=disable}

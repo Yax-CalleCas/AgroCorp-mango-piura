@@ -7,6 +7,7 @@ import com.mango.agricultura.model.VariedadMango;
 import com.mango.agricultura.repository.EtapaFenologicaRepository;
 import com.mango.agricultura.repository.PlagaEnfermedadRepository;
 import com.mango.agricultura.repository.VariedadMangoRepository;
+import com.mango.agricultura.service.ImagenStorageService;
 import com.mango.agricultura.service.impl.CatalogoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,7 +51,8 @@ class CatalogoCampanaTest {
         PlagaEnfermedadRepository plagaRepository = mock(PlagaEnfermedadRepository.class);
 
         CatalogoServiceImpl service = new CatalogoServiceImpl(
-                variedadRepository, plagaRepository, etapaRepository, new ProductoMapper());
+                variedadRepository, plagaRepository, etapaRepository, new ProductoMapper(),
+                mock(ImagenStorageService.class));
         mockMvc = MockMvcBuilders.standaloneSetup(new CatalogoController(service)).build();
 
         kent = VariedadMango.builder().id(7).nombre("Kent").build();

@@ -5,6 +5,7 @@ import { ImagenService } from '../../core/services/imagen.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { VariedadMango, VariedadRequest } from '../../core/models/api.models';
 import { ImagenComponent } from '../../shared/ui/imagen.component';
+import { SubirImagenComponent } from '../../shared/ui/subir-imagen.component';
 import { RatingBarComponent } from '../../shared/ui/rating-bar.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
@@ -20,6 +21,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
   imports: [
     ReactiveFormsModule,
     ImagenComponent,
+    SubirImagenComponent,
     RatingBarComponent,
     IconComponent,
     ModalComponent,
@@ -140,23 +142,15 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
       (cerrar)="cerrarModal()"
     >
       <form class="space-y-5" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
-        <div class="flex items-center gap-4 rounded-xl border border-ink-200/70 bg-ink-50/50 p-4">
-          <app-imagen
-            [src]="img.resolver(form.controls.imagenPerfil.value)"
-            alt="Vista previa"
-            contenedor="h-20 w-20 shrink-0 rounded-lg"
-            [zoom]="false"
+        <div>
+          <span class="label">Imagen de la variedad</span>
+          <app-subir-imagen
+            carpeta="variedades"
+            etiqueta="la variedad"
+            marcador="/img/variedades/kent.jpg"
+            [valor]="form.controls.imagenPerfil.value"
+            (valorCambiado)="form.controls.imagenPerfil.setValue($event ?? '')"
           />
-          <div class="min-w-0 flex-1">
-            <label for="imagenPerfil" class="label">URL de la imagen</label>
-            <input
-              id="imagenPerfil"
-              type="text"
-              class="field"
-              formControlName="imagenPerfil"
-              placeholder="/img/variedades/kent.jpg"
-            />
-          </div>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
