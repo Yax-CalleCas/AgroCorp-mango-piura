@@ -1,0 +1,11 @@
+target
+uploads
+logs
+*.log
+.idea
+.classpath
+.project
+.settings
+.mvn
+mvnw
+mvnw.cmd

@@ -10,6 +10,7 @@ import com.mango.agricultura.exception.ResourceNotFoundException;
 import com.mango.agricultura.mapper.PedidoMapper;
 import com.mango.agricultura.model.DetallePedido;
 import com.mango.agricultura.model.Pedido;
+import com.mango.agricultura.model.ProductoPresentacion;
 import com.mango.agricultura.model.ProductoQuimico;
 import com.mango.agricultura.model.Usuario;
 import com.mango.agricultura.repository.PedidoRepository;
@@ -101,11 +102,17 @@ public class PedidoServiceImpl implements PedidoService {
                     .orElseThrow(() -> new ResourceNotFoundException("Producto químico",
                             item.getProductoId()));
 
+            ProductoPresentacion presentacion = resolverPresentacion(producto,
+                    item.getPresentacionId());
+
             // Stock en unidad base: cantidad (presentaciones) × factor.
-            BigDecimal factor = stockService.descontar(producto.getId(), item.getCantidad());
+            BigDecimal factor = stockService.descontar(producto.getId(), item.getCantidad(),
+                    presentacion != null ? presentacion.getFactorBase() : null);
             BigDecimal cantidadBase = stockService.cantidadBase(item.getCantidad(), factor);
 
-            BigDecimal precioUnitario = producto.getPrecio().setScale(ESCALA, RoundingMode.HALF_UP);
+            BigDecimal precioBase = presentacion != null
+                    ? presentacion.getPrecio() : producto.getPrecio();
+            BigDecimal precioUnitario = precioBase.setScale(ESCALA, RoundingMode.HALF_UP);
             BigDecimal lineaSubtotal = precioUnitario
                     .multiply(BigDecimal.valueOf(item.getCantidad()))
                     .setScale(ESCALA, RoundingMode.HALF_UP);
@@ -118,7 +125,8 @@ public class PedidoServiceImpl implements PedidoService {
                     .subtotal(lineaSubtotal)
                     .nombreProductoSnapshot(producto.getNombre())
                     .unidadMedidaSnapshot(producto.getUnidadMedida())
-                    .presentacionSnapshot(producto.getPresentacion())
+                    .presentacionSnapshot(presentacion != null
+                            ? presentacion.getNombre() : producto.getPresentacion())
                     .unidadesPorPresentacion(cantidadBase.divide(
                             BigDecimal.valueOf(item.getCantidad()), ESCALA_STOCK, RoundingMode.HALF_UP))
                     .build());
@@ -229,8 +237,28 @@ public class PedidoServiceImpl implements PedidoService {
     // Reglas internas
     // ------------------------------------------------------------------
 
-    /** BR-P20 / BR-P17: devolución idempotente con la fila del pedido bloqueada. */
-    private void devolverStockUnaVez(Pedido pedido) {
+    /** Valida que la presentación elegida pertenezca al producto y esté activa. */
+    private ProductoPresentacion resolverPresentacion(ProductoQuimico producto,
+                                                      Integer presentacionId) {
+        if (presentacionId == null) {
+            return null; // compatibilidad: presentación heredada del producto
+        }
+        if (producto.getPresentaciones() == null) {
+            throw new BusinessException(
+                    "El producto '" + producto.getNombre() + "' no tiene presentaciones registradas.",
+                    HttpStatus.CONFLICT, "PRESENTACION_INVALIDA");
+        }
+        return producto.getPresentaciones().stream()
+                .filter(p -> presentacionId.equals(p.getId())
+                        && !Boolean.FALSE.equals(p.getActivo()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        "La presentación seleccionada no está disponible para '"
+                                + producto.getNombre() + "'.",
+                        HttpStatus.CONFLICT, "PRESENTACION_INVALIDA"));
+    }
+
+    /** BR-P20 / BR-P17: devolución idempotente con la fila del pedido bloqueada. */    private void devolverStockUnaVez(Pedido pedido) {
         if (pedido.isStockDevuelto()) {
             return; // ya devuelto: segunda cancelación no duplica inventario
         }

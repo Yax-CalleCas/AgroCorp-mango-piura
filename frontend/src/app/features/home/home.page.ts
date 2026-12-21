@@ -6,9 +6,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { catchError, finalize, map, of } from 'rxjs';
-import { CATEGORIAS_CATALOGO } from '../../core/config/catalogo.config';
 import { WHATSAPP_URL } from '../../core/config/site.config';
 import {
   EtapaFenologica,
@@ -110,15 +109,8 @@ export class HomePage implements OnInit {
   private readonly etapaService = inject(EtapaService);
   private readonly productoService = inject(ProductoService);
   private readonly catalogoService = inject(CatalogoService);
-  private readonly router = inject(Router);
 
   readonly img = inject(ImagenService);
-
-  /** Texto del buscador del hero (fase 3). */
-  readonly busqueda = signal('');
-
-  /** Categorías rápidas bajo el buscador del hero (taxonomía real del catálogo). */
-  readonly categoriasRapidas = CATEGORIAS_CATALOGO.slice(0, 4);
 
   readonly whatsappUrl = WHATSAPP_URL;
 
@@ -218,11 +210,11 @@ export class HomePage implements OnInit {
   });
 
   /** Portada editorial del home: amanecer dorado en un huerto de mango de Piura. */
-  readonly imagenPortada = computed(() => 'assets/img/portada/amanecer-dorado-mango.jpg');
+  readonly imagenPortada = computed(() => 'assets/img/portada/portada-huerto-embalse.jpg');
 
   readonly textoImagenPortada = computed(
     () =>
-      'Amanecer dorado en un huerto de mango de Piura: un productor revisa el cultivo con una tableta mientras el riego se activa entre las hileras',
+      'Vista panorámica de huertos de mango junto a un embalse en Piura, con las hileras de cultivo y el cielo despejado',
   );
 
   ngOnInit(): void {
@@ -299,14 +291,6 @@ export class HomePage implements OnInit {
     }
     return datos;
   });
-
-  /** Buscador del hero: lleva el término al catálogo (`?q=` lo lee /insumos). */
-  buscarEnCatalogo(): void {
-    const termino = this.busqueda().trim();
-    void this.router.navigate(['/insumos'], {
-      queryParams: termino ? { q: termino } : {},
-    });
-  }
 
   private iconoEtapa(nombre: string): string {
     const iconos: Record<string, string> = {

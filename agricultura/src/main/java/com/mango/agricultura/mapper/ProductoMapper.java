@@ -2,12 +2,14 @@ package com.mango.agricultura.mapper;
 
 import com.mango.agricultura.dto.EtapaFenologicaDto;
 import com.mango.agricultura.dto.PlagaEnfermedadDto;
+import com.mango.agricultura.dto.PresentacionDto;
 import com.mango.agricultura.dto.ProductoQuimicoDto;
 import com.mango.agricultura.dto.VariedadMangoDto;
 import com.mango.agricultura.model.EtapaFenologica;
 import com.mango.agricultura.model.PlagaEnfermedad;
 import com.mango.agricultura.model.ProductoQuimico;
 import com.mango.agricultura.model.VariedadMango;
+import com.mango.agricultura.service.PresentacionesCatalogo;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
@@ -46,6 +48,7 @@ public class ProductoMapper {
                 .plagasNombres(nombresPlagas(producto))
                 .etapasIds(idsEtapas(producto))
                 .etapasNombres(nombresEtapas(producto))
+                .presentaciones(presentaciones(producto))
                 .build();
     }
 
@@ -124,8 +127,47 @@ public class ProductoMapper {
                 .toList();
     }
 
-    private List<Integer> idsPlagas(ProductoQuimico producto) {
-        if (producto.getPlagas() == null) {
+    /**
+     * Presentaciones comerciales con precio y disponibilidad calculada a partir
+     * del stock en unidad base. Si el producto aún no tiene presentaciones se
+     * expone una sola heredada para no romper el catálogo.
+     */
+    private List<PresentacionDto> presentaciones(ProductoQuimico producto) {
+        if (producto.getPresentaciones() != null && !producto.getPresentaciones().isEmpty()) {
+            return producto.getPresentaciones().stream()
+                    .filter(p -> !Boolean.FALSE.equals(p.getActivo()))
+                    .map(p -> PresentacionDto.builder()
+                            .id(p.getId())
+                            .nombre(p.getNombre())
+                            .factorBase(p.getFactorBase())
+                            .precio(p.getPrecio())
+                            .unidadBase(producto.getUnidadMedida())
+                            .empaque(PresentacionesCatalogo.empaque(p.getNombre()))
+                            .disponibles(PresentacionesCatalogo.disponibles(
+                                    producto.getStock(), p.getFactorBase()))
+                            .build())
+                    .toList();
+        }
+        if (producto.getPresentacion() == null && producto.getUnidadesPorPresentacion() == null) {
+            return Collections.emptyList();
+        }
+        return List.of(PresentacionDto.builder()
+                .id(null)
+                .nombre(producto.getPresentacion() != null
+                        ? producto.getPresentacion() : "Presentación")
+                .factorBase(producto.getUnidadesPorPresentacion() != null
+                        ? producto.getUnidadesPorPresentacion() : java.math.BigDecimal.ONE)
+                .precio(producto.getPrecio())
+                .unidadBase(producto.getUnidadMedida())
+                .empaque(PresentacionesCatalogo.empaque(producto.getPresentacion()))
+                .disponibles(PresentacionesCatalogo.disponibles(producto.getStock(),
+                        producto.getUnidadesPorPresentacion() != null
+                                ? producto.getUnidadesPorPresentacion()
+                                : java.math.BigDecimal.ONE))
+                .build());
+    }
+
+    private List<Integer> idsPlagas(ProductoQuimico producto) {        if (producto.getPlagas() == null) {
             return Collections.emptyList();
         }
         return producto.getPlagas().stream().map(PlagaEnfermedad::getId).toList();

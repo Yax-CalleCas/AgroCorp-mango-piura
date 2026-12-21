@@ -13,8 +13,8 @@
     class="hero__img"
     [src]="imagenPortada()"
     [alt]="textoImagenPortada()"
-    width="1916"
-    height="821"
+    width="2014"
+    height="780"
     loading="eager"
     fetchpriority="high"
     decoding="async"
@@ -22,73 +22,26 @@
 
   <div class="hero__overlay" aria-hidden="true"></div>
 
-  <div class="contenedor hero__contenido">
+  <div class="contenedor hero__contenido hero__contenido--minimo">
     <p class="etiqueta etiqueta--clara">
       <app-icon name="mango" [tamano]="13" />
-      AgroCorp Piura · Campaña noviembre – marzo
+      Campaña mango · Piura
     </p>
 
     <h1 id="hero-titulo" class="hero__titulo">
-      Cuidamos tu mango
-      <span class="hero__titulo-acento">campaña tras campaña.</span>
+      Tu mango,
+      <span class="hero__titulo-acento">en su mejor campaña.</span>
     </h1>
 
-    <p class="hero__entradilla">
-      Compra los insumos de tu etapa con stock real y respaldo técnico, sin salir de la
-      plataforma.
-    </p>
-
-    <form class="hero__buscador" role="search" (submit)="$event.preventDefault(); buscarEnCatalogo()">
-      <label class="sr-only" for="buscador-hero">Buscar insumos por nombre</label>
-      <app-icon name="search" [tamano]="17" class="hero__buscador-icono" />
-      <input
-        id="buscador-hero"
-        type="search"
-        [value]="busqueda()"
-        (input)="busqueda.set($any($event.target).value)"
-        placeholder="Busca un insumo: urea, foliar, fungicida…"
-        autocomplete="off"
-      />
-      <button type="submit" class="hero__buscador-boton">Buscar</button>
-    </form>
-
-    <ul class="hero__rapidos" aria-label="Categorías frecuentes">
-      @for (categoria of categoriasRapidas; track categoria.valor) {
-        <li>
-          <a
-            routerLink="/insumos"
-            [queryParams]="{ categoria: categoria.valor }"
-            class="hero__rapido"
-          >
-            <app-icon [name]="categoria.icono" [tamano]="13" />
-            {{ categoria.etiqueta }}
-          </a>
-        </li>
-      }
-    </ul>
+    <p class="hero__entradilla">Insumos con stock real y respaldo técnico.</p>
 
     <div class="hero__acciones">
       <a routerLink="/insumos" class="boton boton--mango">
         Comprar insumos
         <app-icon name="arrow-right" [tamano]="16" />
       </a>
-      <a routerLink="/asesoramiento" class="boton boton--fantasma">Solicitar asesoría </a>
+      <a routerLink="/asesoramiento" class="boton boton--fantasma">Asesoría</a>
     </div>
-
-    <ul class="hero__beneficios" aria-label="Beneficios del servicio">
-      <li>
-        <app-icon name="package" [tamano]="13" />
-        Stock y precio reales
-      </li>
-      <li>
-        <app-icon name="file-text" [tamano]="13" />
-        Ficha técnica por insumo
-      </li>
-      <li>
-        <app-icon name="sprout" [tamano]="13" />
-        Asesoría agronómica
-      </li>
-    </ul>
   </div>
 </section>
 

@@ -1,5 +1,6 @@
 package com.mango.agricultura.service;
 
+import com.mango.agricultura.dto.PresentacionDto;
 import com.mango.agricultura.dto.ProductoQuimicoDto;
 import com.mango.agricultura.dto.ProductoRequestDto;
 
@@ -21,6 +22,9 @@ public interface ProductoService {
 
     /** Categorías existentes con su conteo, para poblar los filtros del frontend. */
     List<String> listarCategorias();
+
+    /** Presentaciones comerciales sugeridas según el grupo del insumo. */
+    List<PresentacionDto> presentacionesSugeridas(Integer id);
 
     ProductoQuimicoDto crear(ProductoRequestDto request);
 

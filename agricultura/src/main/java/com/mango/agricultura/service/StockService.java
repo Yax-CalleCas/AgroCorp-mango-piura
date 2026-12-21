@@ -42,6 +42,15 @@ public class StockService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public BigDecimal descontar(Integer productoId, int cantidad) {
+        return descontar(productoId, cantidad, null);
+    }
+
+    /**
+     * Igual que {@link #descontar(Integer, int)} pero con el factor de la
+     * presentación elegida por el cliente (saco 50 kg, frasco 250 ml...).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public BigDecimal descontar(Integer productoId, int cantidad, BigDecimal factorSolicitado) {
         ProductoQuimico producto = productoRepository.findByIdForUpdate(productoId)
                 .orElseThrow(() -> new BusinessException(
                         "El producto " + productoId + " no existe", HttpStatus.NOT_FOUND));
@@ -51,7 +60,9 @@ public class StockService {
                     + "' ya no está disponible en el catálogo", HttpStatus.CONFLICT);
         }
 
-        BigDecimal factor = factor(producto);
+        BigDecimal factor = factorSolicitado != null
+                ? validarFactor(producto, factorSolicitado)
+                : factor(producto);
         BigDecimal consumo = factor.multiply(BigDecimal.valueOf(cantidad))
                 .setScale(ESCALA_STOCK, RoundingMode.HALF_UP);
 
@@ -97,11 +108,15 @@ public class StockService {
         if (producto.getUnidadesPorPresentacion() == null) {
             return UNO;
         }
-        if (producto.getUnidadesPorPresentacion().compareTo(new BigDecimal("0.001")) < 0) {
+        return validarFactor(producto, producto.getUnidadesPorPresentacion());
+    }
+
+    private BigDecimal validarFactor(ProductoQuimico producto, BigDecimal factor) {
+        if (factor.compareTo(new BigDecimal("0.001")) < 0) {
             throw new BusinessException("El producto '" + producto.getNombre()
                     + "' tiene un factor de presentación inválido", HttpStatus.UNPROCESSABLE_ENTITY);
         }
-        return producto.getUnidadesPorPresentacion();
+        return factor;
     }
 
     /** Cantidad en unidad base de una línea. */

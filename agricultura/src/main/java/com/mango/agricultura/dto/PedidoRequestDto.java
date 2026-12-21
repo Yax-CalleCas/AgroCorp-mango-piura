@@ -36,5 +36,17 @@ public class PedidoRequestDto {
         @NotNull(message = "La cantidad es obligatoria")
         @Min(value = 1, message = "La cantidad debe ser un entero mayor a cero")
         private Integer cantidad;
+
+        /**
+         * Presentación comercial elegida (Saco 50 kg, Frasco 250 ml...).
+         * Si es null se usa la presentación heredada del producto.
+         */
+        private Integer presentacionId;
+
+        /** Constructor heredado (sin presentación) para pedidos y pruebas previas. */
+        public ItemPedidoRequestDto(Integer productoId, Integer cantidad) {
+            this.productoId = productoId;
+            this.cantidad = cantidad;
+        }
     }
 }

@@ -28,7 +28,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString(exclude = {"plagas", "etapas"})
+@ToString(exclude = {"plagas", "etapas", "presentaciones"})
 public class ProductoQuimico {
 
     @Id
@@ -131,4 +131,14 @@ public class ProductoQuimico {
     )
     @Builder.Default
     private List<EtapaFenologica> etapas = new ArrayList<>();
+
+    /**
+     * Formatos comerciales del insumo (saco, quintal, bolsa, frasco, sobre...).
+     * Son la fuente de verdad para el precio de venta y la conversión a unidad
+     * base al descontar inventario.
+     */
+    @OneToMany(mappedBy = "producto", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden ASC, id ASC")
+    @Builder.Default
+    private List<ProductoPresentacion> presentaciones = new ArrayList<>();
 }

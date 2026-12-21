@@ -8,7 +8,12 @@ spring:
     show-sql: false
   flyway:
     clean-disabled: true
+  # Render entrega host/puerto/base/usuario/clave por separado.
+  # Si defines SPRING_DATASOURCE_URL, esa variable tiene prioridad.
   datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:agricultura}?sslmode=prefer
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5

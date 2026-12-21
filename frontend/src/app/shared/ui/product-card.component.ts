@@ -20,7 +20,7 @@ import { ImagenComponent } from './imagen.component';
   standalone: true,
   imports: [RouterLink, SolesPipe, IconComponent, ImagenComponent],
   template: `
-    <article class="card card-hover group flex h-full flex-col overflow-hidden">
+    <article class="card card-hover group flex h-full flex-col overflow-hidden ring-1 ring-ink-900/5">
       <div class="relative">
         <a
           [routerLink]="['/insumos', producto().id]"
@@ -35,8 +35,15 @@ import { ImagenComponent } from './imagen.component';
           />
         </a>
 
+        <div
+          class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-ink-950/45 via-ink-950/10 to-transparent"
+          aria-hidden="true"
+        ></div>
+
         @if (!compacto()) {
-          <span class="badge absolute left-3 top-3 bg-white/90 text-ink-700 backdrop-blur">
+          <span
+            class="badge absolute left-3 top-3 bg-white/85 text-ink-800 ring-1 ring-inset ring-white/60 backdrop-blur-md"
+          >
             {{ etiquetaCategoria(producto().categoria) }}
           </span>
         }
@@ -50,12 +57,12 @@ import { ImagenComponent } from './imagen.component';
           </span>
         }
 
-        @if (producto().stock > 0) {
+        @if (disponible()) {
           <span
-            class="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-brand-800/90 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur"
+            class="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-ink-950/65 px-2.5 py-1 text-[10px] font-bold text-white ring-1 ring-inset ring-white/20 backdrop-blur-md"
           >
             <app-icon name="check" [tamano]="11" />
-            {{ producto().stock }} {{ producto().unidadMedida ?? 'u' }}
+            Disponible
           </span>
         } @else {
           <span class="badge-danger absolute right-3 top-3 backdrop-blur">
@@ -87,13 +94,14 @@ import { ImagenComponent } from './imagen.component';
 
           <div class="mt-auto flex items-end justify-between gap-2 border-t border-ink-100 pt-3">
             <div>
+              <p class="text-[9px] font-semibold uppercase tracking-wider text-ink-400">Desde</p>
               <p class="font-display text-[18px] font-semibold tabular-nums text-ink-900">
-                {{ producto().precio | soles }}
+                {{ precioDesde() | soles }}
               </p>
               <p class="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-ink-400">
                 <app-icon name="package" [tamano]="11" />
-                @if (producto().stock > 0) {
-                  {{ producto().stock }} {{ producto().unidadMedida ?? 'u' }}
+                @if (disponible()) {
+                  {{ disponibles() }} formatos
                 } @else {
                   Sin stock
                 }
@@ -102,8 +110,8 @@ import { ImagenComponent } from './imagen.component';
 
             <button
               type="button"
-              class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-40"
-              [disabled]="producto().stock <= 0"
+              class="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-brand-900 text-white shadow-[0_12px_24px_-12px_rgba(18,46,34,0.9)] ring-1 ring-inset ring-white/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_28px_-12px_rgba(18,46,34,0.95)] disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="!disponible()"
               (click)="agregar()"
               [attr.aria-label]="'Agregar ' + producto().nombre + ' al pedido'"
             >
@@ -167,14 +175,14 @@ import { ImagenComponent } from './imagen.component';
 
           <div class="mt-auto flex items-end justify-between gap-2 border-t border-ink-100 pt-4">
             <div>
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-ink-400">Precio</p>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-ink-400">Desde</p>
               <p class="mt-0.5 font-display text-[19px] font-semibold tabular-nums text-ink-900">
-                {{ producto().precio | soles }}
+                {{ precioDesde() | soles }}
               </p>
             </div>
             <p class="pb-1 text-right text-[10px] font-medium leading-tight text-ink-400">
-              @if (producto().stock > 0) {
-                Disponible
+              @if (disponible()) {
+                {{ disponibles() }} formatos
               } @else {
                 Sin stock
               }
@@ -192,12 +200,12 @@ import { ImagenComponent } from './imagen.component';
             <button
               type="button"
               class="btn-primary btn-sm !px-3"
-              [disabled]="producto().stock <= 0"
+              [disabled]="!disponible()"
               (click)="agregar()"
               [attr.aria-label]="'Agregar ' + producto().nombre + ' al pedido'"
             >
               <app-icon name="cart" [tamano]="14" />
-              {{ producto().stock > 0 ? 'Agregar' : 'Agotado' }}
+              {{ disponible() ? 'Agregar' : 'Agotado' }}
             </button>
           </div>
         }
@@ -230,6 +238,13 @@ export class ProductCardComponent {
    */
   readonly presentacionResumen = computed(() => {
     const producto = this.producto();
+    const presentaciones = producto.presentaciones ?? [];
+    if (presentaciones.length > 0) {
+      const nombres = presentaciones.slice(0, 2).map((item) => item.nombre);
+      return presentaciones.length > 2
+        ? `${nombres.join(' · ')} +${presentaciones.length - 2} formatos`
+        : nombres.join(' · ');
+    }
     const partes = [producto.presentacionPrincipal, producto.tamanioPresentacion].filter(
       (parte): parte is string => !!parte?.trim(),
     );
@@ -238,6 +253,26 @@ export class ProductCardComponent {
     }
     return producto.presentacion?.trim() || 'Presentación no registrada';
   });
+
+  /** Precio más bajo entre presentaciones (o el heredado). */
+  readonly precioDesde = computed(() => {
+    const presentaciones = this.producto().presentaciones ?? [];
+    if (presentaciones.length === 0) {
+      return this.producto().precio;
+    }
+    return Math.min(...presentaciones.map((presentacion) => presentacion.precio));
+  });
+
+  /** Formatos con stock disponible. */
+  readonly disponibles = computed(() => {
+    const presentaciones = this.producto().presentaciones ?? [];
+    if (presentaciones.length === 0) {
+      return this.producto().stock > 0 ? 1 : 0;
+    }
+    return presentaciones.filter((presentacion) => presentacion.disponibles > 0).length;
+  });
+
+  readonly disponible = computed(() => this.disponibles() > 0);
 
   readonly beneficios = computed(() => {
     const producto = this.producto();
@@ -262,10 +297,17 @@ export class ProductCardComponent {
 
   agregar(): void {
     const producto = this.producto();
-    if (producto.stock <= 0) {
+    if (!this.disponible()) {
       return;
     }
-    this.carrito.agregar(producto, 1);
-    this.notification.exito(`${producto.nombre} agregado al pedido.`);
+    const presentaciones = producto.presentaciones ?? [];
+    const elegida =
+      presentaciones.find((presentacion) => presentacion.disponibles > 0) ??
+      presentaciones[0] ??
+      null;
+
+    this.carrito.agregar(producto, 1, elegida);
+    const formato = elegida ? ` · ${elegida.nombre}` : '';
+    this.notification.exito(`${producto.nombre}${formato} agregado al pedido.`);
   }
 }

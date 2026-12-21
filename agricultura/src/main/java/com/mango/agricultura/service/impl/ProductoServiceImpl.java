@@ -2,16 +2,20 @@ package com.mango.agricultura.service.impl;
 
 import com.mango.agricultura.dto.ProductoQuimicoDto;
 import com.mango.agricultura.dto.ProductoRequestDto;
+import com.mango.agricultura.dto.PresentacionDto;
+import com.mango.agricultura.dto.PresentacionRequestDto;
 import com.mango.agricultura.exception.BusinessException;
 import com.mango.agricultura.exception.ResourceNotFoundException;
 import com.mango.agricultura.mapper.ProductoMapper;
 import com.mango.agricultura.model.EtapaFenologica;
 import com.mango.agricultura.model.PlagaEnfermedad;
+import com.mango.agricultura.model.ProductoPresentacion;
 import com.mango.agricultura.model.ProductoQuimico;
 import com.mango.agricultura.repository.EtapaFenologicaRepository;
 import com.mango.agricultura.repository.PlagaEnfermedadRepository;
 import com.mango.agricultura.repository.ProductoQuimicoRepository;
 import com.mango.agricultura.service.DominioAgronomico;
+import com.mango.agricultura.service.PresentacionesCatalogo;
 import com.mango.agricultura.service.ProductoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,8 +26,13 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Catálogo de insumos con filtros por categoría, plaga, etapa y fase fisiológica.
@@ -97,6 +106,29 @@ public class ProductoServiceImpl implements ProductoService {
                 .filter(StringUtils::hasText)
                 .distinct()
                 .sorted(Comparator.naturalOrder())
+                .toList();
+    }
+
+    /**
+     * Presentaciones sugeridas según el grupo comercial del insumo
+     * (sólidos, líquidos o polvos) con precio proporcional al contenido.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<PresentacionDto> presentacionesSugeridas(Integer id) {
+        ProductoQuimico producto = buscarProducto(id);
+        BigDecimal precioBase = PresentacionesCatalogo.precioPorUnidadBase(producto);
+
+        return PresentacionesCatalogo.sugeridas(producto).stream()
+                .map(sugerida -> PresentacionDto.builder()
+                        .nombre(sugerida.nombre())
+                        .factorBase(sugerida.factorBase())
+                        .precio(PresentacionesCatalogo.precioPara(precioBase, sugerida.factorBase()))
+                        .unidadBase(producto.getUnidadMedida())
+                        .empaque(PresentacionesCatalogo.empaque(sugerida.nombre()))
+                        .disponibles(PresentacionesCatalogo.disponibles(
+                                producto.getStock(), sugerida.factorBase()))
+                        .build())
                 .toList();
     }
 
@@ -196,6 +228,84 @@ public class ProductoServiceImpl implements ProductoService {
         // Semántica null / [] / [ids] con mutación de la colección gestionada.
         aplicarPlagas(producto, request.getPlagasIds());
         aplicarEtapas(producto, request.getEtapasIds());
+        aplicarPresentaciones(producto, request.getPresentaciones());
+    }
+
+    /**
+     * Reemplaza las presentaciones comerciales del insumo.
+     * null → no modificar; [] → dejar solo la presentación heredada;
+     * lista → reemplazar. La primera presentación pasa a ser la heredada
+     * ({@code presentacion} + {@code unidadesPorPresentacion}) para mantener
+     * compatibles los clientes antiguos y los pedidos previos.
+     */
+    private void aplicarPresentaciones(ProductoQuimico producto,
+                                       List<PresentacionRequestDto> presentaciones) {
+        if (presentaciones == null) {
+            return;
+        }
+        if (producto.getPresentaciones() == null) {
+            producto.setPresentaciones(new ArrayList<>());
+        }
+
+        // Índice de las presentaciones actuales por nombre normalizado.
+        // La tabla tiene una restricción única (producto_id, nombre): si se
+        // borran y se recrean las filas, Hibernate inserta antes de eliminar y
+        // PostgreSQL responde 409. Reutilizar las entidades gestionadas evita
+        // ese choque y solo actualiza factor, precio y orden.
+        Map<String, ProductoPresentacion> existentes = new LinkedHashMap<>();
+        for (ProductoPresentacion actual : producto.getPresentaciones()) {
+            existentes.put(normalizarNombre(actual.getNombre()), actual);
+        }
+
+        List<ProductoPresentacion> resultado = new ArrayList<>();
+        Set<String> nombresUsados = new HashSet<>();
+        int orden = 1;
+
+        for (PresentacionRequestDto item : presentaciones) {
+            if (item == null || !StringUtils.hasText(item.getNombre())
+                    || item.getFactorBase() == null || item.getPrecio() == null) {
+                continue;
+            }
+            String nombre = item.getNombre().trim();
+            String clave = normalizarNombre(nombre);
+            if (!nombresUsados.add(clave)) {
+                continue; // duplicado dentro de la misma petición
+            }
+
+            ProductoPresentacion presentacion = existentes.remove(clave);
+            if (presentacion == null) {
+                presentacion = ProductoPresentacion.builder()
+                        .producto(producto)
+                        .build();
+            }
+            presentacion.setNombre(nombre);
+            presentacion.setFactorBase(item.getFactorBase());
+            presentacion.setPrecio(item.getPrecio());
+            presentacion.setOrden(item.getOrden() != null ? item.getOrden() : orden);
+            presentacion.setActivo(true);
+            resultado.add(presentacion);
+            orden++;
+        }
+
+        // Se rellena la MISMA colección gestionada: las filas reutilizadas no
+        // se borran/insertan, y las que ya no vienen quedan huérfanas y se
+        // eliminan al hacer flush.
+        producto.getPresentaciones().clear();
+        producto.getPresentaciones().addAll(resultado);
+
+        if (!resultado.isEmpty()) {
+            ProductoPresentacion principal = resultado.get(0);
+            producto.setPresentacion(principal.getNombre());
+            producto.setUnidadesPorPresentacion(principal.getFactorBase());
+            producto.setTamanioPresentacion(
+                    PresentacionesCatalogo.tamanio(principal.getNombre()));
+            producto.setPresentacionPrincipal(
+                    PresentacionesCatalogo.empaque(principal.getNombre()));
+        }
+    }
+
+    private static String normalizarNombre(String nombre) {
+        return nombre == null ? "" : nombre.trim().toLowerCase(Locale.ROOT);
     }
 
     /**

@@ -7,6 +7,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import {
   CategoriaInsumo,
   PlagaEnfermedad,
+  PresentacionRequest,
   ProductoQuimico,
   ProductoRequest,
 } from '../../core/models/api.models';
@@ -348,6 +349,92 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
           </div>
 
           <div class="sm:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="label !mb-0">Presentaciones comerciales</span>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  [disabled]="!editando()"
+                  [attr.title]="
+                    editando()
+                      ? 'Genera sacos o bolsas, frascos o bidones, sobres según la categoría'
+                      : 'Guarda el insumo para generar sus presentaciones'
+                  "
+                  (click)="generarPresentaciones()"
+                >
+                  <app-icon name="sparkles" [tamano]="13" />
+                  Generar sugeridas
+                </button>
+                <button type="button" class="btn-secondary btn-sm" (click)="agregarPresentacion()">
+                  <app-icon name="plus" [tamano]="13" />
+                  Añadir
+                </button>
+              </div>
+            </div>
+            <p class="hint mt-1">
+              Cada formato indica cuántas unidades base
+              ({{ form.controls.unidadMedida.value || 'kg / L' }}) contiene y su precio de venta.
+            </p>
+
+            @if (presentaciones().length > 0) {
+              <div
+                class="mt-2 grid grid-cols-12 gap-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-ink-400"
+              >
+                <span class="col-span-5">Formato</span>
+                <span class="col-span-2">Contiene</span>
+                <span class="col-span-3">Precio S/</span>
+                <span class="col-span-2"></span>
+              </div>
+            }
+
+            <div class="mt-1 space-y-2">
+              @for (p of presentaciones(); track $index) {
+                <div class="grid grid-cols-12 items-center gap-2">
+                  <input
+                    class="field col-span-5"
+                    type="text"
+                    placeholder="Saco 50 kg"
+                    [value]="p.nombre"
+                    [attr.aria-label]="'Nombre de la presentación ' + ($index + 1)"
+                    (input)="cambiarPresentacion($index, 'nombre', $any($event.target).value)"
+                  />
+                  <input
+                    class="field col-span-2 tabular-nums"
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    [value]="p.factorBase"
+                    [attr.aria-label]="'Unidades base ' + ($index + 1)"
+                    (input)="cambiarPresentacion($index, 'factorBase', +$any($event.target).value)"
+                  />
+                  <input
+                    class="field col-span-3 tabular-nums"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    [value]="p.precio"
+                    [attr.aria-label]="'Precio ' + ($index + 1)"
+                    (input)="cambiarPresentacion($index, 'precio', +$any($event.target).value)"
+                  />
+                  <button
+                    type="button"
+                    class="col-span-2 flex h-10 items-center justify-center gap-1 rounded-lg text-[11px] font-semibold text-danger-700 transition hover:bg-danger-50"
+                    (click)="quitarPresentacion($index)"
+                  >
+                    <app-icon name="trash" [tamano]="13" />
+                    Quitar
+                  </button>
+                </div>
+              } @empty {
+                <p class="rounded-lg border border-dashed border-ink-200 px-3 py-3 text-center text-[11px] text-ink-400">
+                  Sin formatos registrados. Se usará la presentación heredada del insumo.
+                </p>
+              }
+            </div>
+          </div>
+
+          <div class="sm:col-span-2">
             <label for="descripcion" class="label">Descripción</label>
             <textarea
               id="descripcion"
@@ -418,6 +505,8 @@ export class AdminInsumosPage implements OnInit {
   readonly modalAbierto = signal(false);
   readonly editando = signal<ProductoQuimico | null>(null);
   readonly guardando = signal(false);
+  readonly presentaciones = signal<PresentacionRequest[]>([]);
+  readonly generandoPresentaciones = signal(false);
 
   readonly categorias: CategoriaInsumo[] = [
     'NITROGENADO',
@@ -499,10 +588,19 @@ export class AdminInsumosPage implements OnInit {
       plagasIds: [],
     });
     this.modalAbierto.set(true);
+    this.presentaciones.set([]);
   }
 
   abrirEditar(producto: ProductoQuimico): void {
     this.editando.set(producto);
+    this.presentaciones.set(
+      (producto.presentaciones ?? []).map((presentacion, indice) => ({
+        nombre: presentacion.nombre,
+        factorBase: presentacion.factorBase,
+        precio: presentacion.precio,
+        orden: indice + 1,
+      })),
+    );
     this.form.reset({
       nombre: producto.nombre,
       tipo: producto.tipo ?? '',
@@ -524,6 +622,60 @@ export class AdminInsumosPage implements OnInit {
   cerrarModal(): void {
     this.modalAbierto.set(false);
     this.editando.set(null);
+    this.presentaciones.set([]);
+  }
+
+  agregarPresentacion(): void {
+    this.presentaciones.update((lista) => [
+      ...lista,
+      { nombre: '', factorBase: 1, precio: Number(this.form.controls.precio.value) || 0 },
+    ]);
+  }
+
+  quitarPresentacion(indice: number): void {
+    this.presentaciones.update((lista) => lista.filter((_, i) => i !== indice));
+  }
+
+  cambiarPresentacion(
+    indice: number,
+    campo: keyof PresentacionRequest,
+    valor: string | number,
+  ): void {
+    this.presentaciones.update((lista) =>
+      lista.map((presentacion, i) =>
+        i === indice ? { ...presentacion, [campo]: valor } : presentacion,
+      ),
+    );
+  }
+
+  /**
+   * Pide al backend los formatos sugeridos para el grupo del insumo
+   * (sacos y bolsas, frascos y bidones, sobres) con precio proporcional.
+   */
+  generarPresentaciones(): void {
+    const producto = this.editando();
+    if (!producto || this.generandoPresentaciones()) {
+      return;
+    }
+    this.generandoPresentaciones.set(true);
+    this.productoService.presentacionesSugeridas(producto.id).subscribe({
+      next: (sugeridas) => {
+        this.presentaciones.set(
+          sugeridas.map((presentacion, indice) => ({
+            nombre: presentacion.nombre,
+            factorBase: presentacion.factorBase,
+            precio: presentacion.precio,
+            orden: indice + 1,
+          })),
+        );
+        this.generandoPresentaciones.set(false);
+        this.notify.info('Presentaciones sugeridas cargadas. Revísalas y guarda.');
+      },
+      error: () => {
+        this.generandoPresentaciones.set(false);
+        this.notify.error('No se pudieron generar las presentaciones.');
+      },
+    });
   }
 
   guardar(): void {
@@ -550,6 +702,19 @@ export class AdminInsumosPage implements OnInit {
       stock: Number(valores.stock),
       imagenUrl: valores.imagenUrl || undefined,
       plagasIds: valores.plagasIds.map(Number),
+      presentaciones: this.presentaciones()
+        .filter(
+          (presentacion) =>
+            presentacion.nombre.trim() !== '' &&
+            Number(presentacion.factorBase) > 0 &&
+            Number(presentacion.precio) >= 0,
+        )
+        .map((presentacion, indice) => ({
+          nombre: presentacion.nombre.trim(),
+          factorBase: Number(presentacion.factorBase),
+          precio: Number(presentacion.precio),
+          orden: indice + 1,
+        })),
     };
 
     this.guardando.set(true);

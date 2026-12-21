@@ -93,4 +93,10 @@ public class ProductoRequestDto {
 
     /** IDs de etapas fenológicas en las que se recomienda. null = no modificar. */
     private List<Integer> etapasIds;
+
+    /**
+     * Presentaciones comerciales. null = no modificar; [] = dejar solo la
+     * presentación heredada; lista = reemplazar las presentaciones actuales.
+     */
+    private List<PresentacionRequestDto> presentaciones;
 }

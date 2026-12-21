@@ -40,6 +40,9 @@ public class ProductoQuimicoDto {
     private Boolean activo;
     private String imagenUrl;
 
+    /** Presentaciones comerciales con precio y disponibilidad calculada. */
+    private List<PresentacionDto> presentaciones;
+
     // IDs y nombres relacionados para los filtros del catálogo
     private List<Integer> plagasIds;
     private List<String> plagasNombres;

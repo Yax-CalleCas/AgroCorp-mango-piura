@@ -1,0 +1,114 @@
+# ============================================================================
+# Render Blueprint · AgroCorp Mango Piura
+#
+# Servicios:
+#   - agrocorp-db   : PostgreSQL (free)
+#   - agrocorp-api  : Spring Boot en Docker (free)
+#   - agrocorp-web  : Angular estático (gratis)
+#
+# IMPORTANTE
+#   1. Los nombres agrocorp-api / agrocorp-web deben coincidir con:
+#        - frontend/src/app/core/config/environment.prod.ts  (apiUrl)
+#        - CORS_ORIGINS de la API (más abajo)
+#      Si Render te asigna otro hostname, actualiza esos dos puntos.
+#   2. RabbitMQ es opcional. Sin broker la app arranca y el catálogo/pedidos
+#      funcionan; los listeners y el health de Rabbit quedan desactivados.
+#      Para habilitarlo, crea un CloudAMQP gratuito y agrega sus credenciales
+#      (RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USER, RABBITMQ_PASS, RABBITMQ_VHOST)
+#      y elimina las dos variables SPRING_RABBITMQ_* de abajo.
+# ============================================================================
+
+databases:
+  - name: agrocorp-db
+    databaseName: agricultura
+    user: agrocorp
+    plan: free
+
+services:
+  # --------------------------------------------------------------------------
+  # API · Spring Boot
+  # --------------------------------------------------------------------------
+  - type: web
+    name: agrocorp-api
+    runtime: docker
+    rootDir: agricultura
+    plan: free
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SERVER_PORT
+        value: 8080
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=70
+
+      # Base de datos (Render entrega host/puerto/usuario/clave por separado).
+      - key: DB_HOST
+        fromDatabase:
+          name: agrocorp-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: agrocorp-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: agrocorp-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: agrocorp-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: agrocorp-db
+          property: password
+
+      # Secretos obligatorios del perfil prod (Render los genera).
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_QR_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: PAYMENT_MERCHANT_CCI
+        value: "00000000000000000000"
+      - key: PAYMENT_MERCHANT_NAME
+        value: AgroCorp Mango SAC
+      - key: PAYMENT_MERCHANT_ACCOUNT
+        value: 000-0000000000
+
+      # Datos demo iniciales (usuarios y catálogo).
+      - key: APP_SEED_ENABLED
+        value: "true"
+
+      # Frontend estático autorizado por CORS.
+      - key: CORS_ORIGINS
+        value: https://agrocorp-web.onrender.com
+
+      # Sin RabbitMQ: no arrancar listeners ni reportar su health.
+      - key: SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP
+        value: "false"
+      - key: SPRING_RABBITMQ_LISTENER_SIMPLE_MISSING_QUEUES_FATAL
+        value: "false"
+      - key: MANAGEMENT_HEALTH_RABBIT_ENABLED
+        value: "false"
+      - key: APP_RABBIT_OUTBOX_RELAY_MS
+        value: "86400000"
+
+  # --------------------------------------------------------------------------
+  # Web · Angular (sitio estático)
+  # --------------------------------------------------------------------------
+  - type: web
+    name: agrocorp-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist/frontend/browser
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

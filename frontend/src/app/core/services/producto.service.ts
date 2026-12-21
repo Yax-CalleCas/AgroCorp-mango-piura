@@ -5,6 +5,7 @@ import { environment } from '../config/environment';
 import {
   PlagaEnfermedad,
   PlagaRequest,
+  Presentacion,
   ProductoFiltros,
   ProductoQuimico,
   ProductoRequest,
@@ -60,6 +61,11 @@ export class ProductoService {
 
   porEtapa(etapaId: number): Observable<ProductoQuimico[]> {
     return this.http.get<ProductoQuimico[]>(`${this.base}/etapa/${etapaId}`);
+  }
+
+  /** Formatos sugeridos (sacos, frascos, sobres) con precio proporcional. */
+  presentacionesSugeridas(id: number): Observable<Presentacion[]> {
+    return this.http.get<Presentacion[]>(`${this.base}/${id}/presentaciones-sugeridas`);
   }
 
   crear(request: ProductoRequest): Observable<ProductoQuimico> {

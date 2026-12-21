@@ -235,6 +235,32 @@ export interface ProductoQuimico {
   plagasNombres: string[];
   etapasIds: number[];
   etapasNombres: string[];
+  /** Formatos comerciales (saco, quintal, bolsa, frasco, sobre...) con precio propio. */
+  presentaciones?: Presentacion[];
+}
+
+/** Presentación comercial de un insumo, ya con disponibilidad calculada. */
+export interface Presentacion {
+  /** null en presentaciones heredadas de datos antiguos. */
+  id: number | null;
+  nombre: string;
+  /** Unidades base que contiene (kg, L...). */
+  factorBase: number;
+  precio: number;
+  /** KG, L... */
+  unidadBase: string | null;
+  /** Saco, Bolsa, Frasco, Sobre... */
+  empaque: string;
+  /** Presentaciones completas que el stock actual permite comprar. */
+  disponibles: number;
+}
+
+/** Alta/edición de una presentación desde el panel. */
+export interface PresentacionRequest {
+  nombre: string;
+  factorBase: number;
+  precio: number;
+  orden?: number;
 }
 
 export interface ProductoRequest {
@@ -253,6 +279,8 @@ export interface ProductoRequest {
   stock: number;
   unidadesPorPresentacion?: number | null;
   imagenUrl?: string;
+  /** null = no modificar; [] = dejar solo la presentación heredada. */
+  presentaciones?: PresentacionRequest[] | null;
   /** null = no modificar; [] = vaciar; [ids] = reemplazar. */
   plagasIds?: number[] | null;
   etapasIds?: number[] | null;
@@ -339,6 +367,8 @@ export interface Pedido {
 export interface ItemPedidoRequest {
   productoId: number;
   cantidad: number;
+  /** Presentación elegida; null usa la heredada del producto. */
+  presentacionId?: number | null;
 }
 
 export interface PedidoRequest {

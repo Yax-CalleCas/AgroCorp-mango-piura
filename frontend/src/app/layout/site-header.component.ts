@@ -42,10 +42,10 @@ interface MenuMega {
     '(document:keydown.escape)': 'cerrarTodo()',
   },
   template: `
-    <div class="sticky top-0 z-50">
+    <div class="sticky top-0 z-50 px-3 pt-3 sm:px-4">
       <!-- Header principal -->
       <header
-        class="border-b border-ink-200/70 bg-white/90 shadow-[0_1px_0_rgba(15,23,42,0.02)] backdrop-blur-xl"
+        class="mx-auto w-full max-w-[1320px] overflow-visible rounded-[1.25rem] border border-white/70 bg-white/80 shadow-[0_18px_44px_-28px_rgba(18,46,34,0.55)] backdrop-blur-xl supports-[backdrop-filter]:bg-white/70"
         (click)="$event.stopPropagation()"
       >
         <div class="container-page flex h-[70px] items-center justify-between gap-3">
@@ -79,9 +79,9 @@ interface MenuMega {
           <nav class="hidden items-center gap-0.5 lg:flex" aria-label="Navegación principal">
             <a
               routerLink="/"
-              routerLinkActive="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/10"
+              routerLinkActive="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/15"
               [routerLinkActiveOptions]="{ exact: true }"
-              class="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
+              class="inline-flex min-h-11 items-center rounded-full px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
             >
               Inicio
             </a>
@@ -90,7 +90,7 @@ interface MenuMega {
               <div class="relative">
                 <button
                   type="button"
-                  class="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
+                  class="inline-flex min-h-11 items-center gap-1 rounded-full px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
                   [class.bg-brand-50]="menuAbierto() === menu.id"
                   [class.text-brand-800]="menuAbierto() === menu.id"
                   [attr.aria-expanded]="menuAbierto() === menu.id"
@@ -146,15 +146,15 @@ interface MenuMega {
 
             <a
               routerLink="/asesoramiento"
-              routerLinkActive="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/10"
-              class="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
+              routerLinkActive="bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-600/15"
+              class="inline-flex min-h-11 items-center rounded-full px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
             >
               Asesoramiento
             </a>
             <a
               routerLink="/"
               fragment="contacto"
-              class="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
+              class="inline-flex min-h-11 items-center rounded-full px-3 py-2 text-[12px] font-semibold text-ink-600 transition hover:bg-ink-100/80 hover:text-ink-900"
               (click)="cerrarTodo()"
             >
               Contacto
@@ -165,7 +165,7 @@ interface MenuMega {
           <div class="flex shrink-0 items-center gap-1">
             <a
               routerLink="/carrito"
-              class="relative flex h-11 w-11 items-center justify-center rounded-xl text-ink-600 transition hover:bg-ink-100 hover:text-ink-900"
+              class="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-600 transition hover:bg-ink-100 hover:text-ink-900"
               aria-label="Carrito de compras"
             >
               <app-icon name="cart" [tamano]="19" />
@@ -182,7 +182,7 @@ interface MenuMega {
               <div class="relative">
                 <button
                   type="button"
-                  class="flex h-11 items-center gap-2 rounded-xl border border-transparent pl-1 pr-2 transition hover:border-ink-200 hover:bg-white"
+                  class="flex h-11 items-center gap-2 rounded-full border border-transparent pl-1 pr-2 transition hover:border-ink-200 hover:bg-white"
                   (click)="alternarCuenta()"
                   [attr.aria-expanded]="menuCuenta()"
                   aria-haspopup="menu"
@@ -281,7 +281,7 @@ interface MenuMega {
 
             <button
               type="button"
-              class="flex h-11 w-11 items-center justify-center rounded-xl text-ink-600 transition hover:bg-ink-100 lg:hidden"
+              class="flex h-11 w-11 items-center justify-center rounded-full text-ink-600 transition hover:bg-ink-100 lg:hidden"
               (click)="alternarMovil()"
               [attr.aria-expanded]="menuMovil()"
               aria-controls="menu-movil"
@@ -296,7 +296,7 @@ interface MenuMega {
         @if (menuMovil()) {
           <div
             id="menu-movil"
-            class="max-h-[calc(100dvh-7.5rem)] overflow-y-auto border-t border-ink-200/70 bg-white lg:hidden"
+            class="mt-2 max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-[1.25rem] border border-white/70 bg-white/95 shadow-[0_18px_44px_-28px_rgba(18,46,34,0.55)] backdrop-blur-xl lg:hidden"
           >
             <nav class="container-page py-4" aria-label="Navegación móvil">
               <a

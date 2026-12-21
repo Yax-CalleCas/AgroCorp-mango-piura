@@ -2,6 +2,7 @@ package com.mango.agricultura.controller;
 
 import com.mango.agricultura.dto.ProductoQuimicoDto;
 import com.mango.agricultura.dto.ProductoRequestDto;
+import com.mango.agricultura.dto.PresentacionDto;
 import com.mango.agricultura.service.ProductoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +61,15 @@ public class ProductoController {
     @GetMapping("/{id}")
     public ResponseEntity<ProductoQuimicoDto> obtener(@PathVariable Integer id) {
         return ResponseEntity.ok(productoService.obtenerPorId(id));
+    }
+
+    /**
+     * Presentaciones sugeridas (saco/quintal/bolsa, frasco/botella/bidón,
+     * sobre/bolsa) con precio proporcional al contenido.
+     */
+    @GetMapping("/{id}/presentaciones-sugeridas")
+    public ResponseEntity<List<PresentacionDto>> presentacionesSugeridas(@PathVariable Integer id) {
+        return ResponseEntity.ok(productoService.presentacionesSugeridas(id));
     }
 
     @GetMapping("/plaga/{plagaId}")

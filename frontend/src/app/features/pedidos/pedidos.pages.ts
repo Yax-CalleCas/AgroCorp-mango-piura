@@ -137,7 +137,7 @@ import { ImagenService } from '../../core/services/imagen.service';
               </div>
 
               <ul class="divide-y divide-ink-100">
-                @for (linea of carrito.lineas(); track linea.productoId) {
+                @for (linea of carrito.lineas(); track linea.productoId + ':' + linea.presentacionId) {
                   <li class="flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
                     <app-imagen
                       [src]="img.resolver(linea.imagenUrl)"
@@ -148,14 +148,15 @@ import { ImagenService } from '../../core/services/imagen.service';
                     <div class="min-w-0 flex-1">
                       <p class="text-[13px] font-bold leading-snug text-ink-900">{{ linea.nombre }}</p>
                       <p class="mt-0.5 text-[11px] text-ink-500">
-                        {{ linea.precio | soles }} por presentación
+                        {{ linea.presentacionNombre ?? 'Presentación' }} ·
+                        {{ linea.precio | soles }}
                         @if (linea.unidadMedida) {
-                          · {{ linea.unidadMedida }}
+                          · {{ linea.factorBase }} {{ linea.unidadMedida }}
                         }
                       </p>
                       <p class="mt-1 flex items-center gap-1 text-[10px] text-ink-400">
                         <app-icon name="package" [tamano]="11" />
-                        Stock disponible: {{ linea.stock }}
+                        Presentaciones disponibles: {{ linea.disponibles }}
                       </p>
                     </div>
 
@@ -163,7 +164,7 @@ import { ImagenService } from '../../core/services/imagen.service';
                       <button
                         type="button"
                         class="flex h-8 w-8 items-center justify-center rounded-lg border border-ink-200 text-ink-600 transition hover:bg-ink-50 disabled:opacity-40"
-                        (click)="carrito.actualizarCantidad(linea.productoId, linea.cantidad - 1)"
+                        (click)="carrito.actualizarCantidad(linea.productoId, linea.presentacionId, linea.cantidad - 1)"
                         aria-label="Disminuir cantidad"
                       >
                         <app-icon name="minus" [tamano]="13" />
@@ -174,8 +175,8 @@ import { ImagenService } from '../../core/services/imagen.service';
                       <button
                         type="button"
                         class="flex h-8 w-8 items-center justify-center rounded-lg border border-ink-200 text-ink-600 transition hover:bg-ink-50 disabled:opacity-40"
-                        [disabled]="linea.cantidad >= linea.stock"
-                        (click)="carrito.actualizarCantidad(linea.productoId, linea.cantidad + 1)"
+                        [disabled]="linea.cantidad >= linea.disponibles"
+                        (click)="carrito.actualizarCantidad(linea.productoId, linea.presentacionId, linea.cantidad + 1)"
                         aria-label="Aumentar cantidad"
                       >
                         <app-icon name="plus" [tamano]="13" />
@@ -189,7 +190,7 @@ import { ImagenService } from '../../core/services/imagen.service';
                       <button
                         type="button"
                         class="text-[10px] font-semibold text-danger-700 transition hover:underline"
-                        (click)="carrito.quitar(linea.productoId)"
+                        (click)="carrito.quitar(linea.productoId, linea.presentacionId)"
                       >
                         Quitar
                       </button>
@@ -306,6 +307,7 @@ export class CarritoPage {
       items: this.carrito.lineas().map((linea) => ({
         productoId: linea.productoId,
         cantidad: linea.cantidad,
+        presentacionId: linea.presentacionId,
       })),
     };
 
