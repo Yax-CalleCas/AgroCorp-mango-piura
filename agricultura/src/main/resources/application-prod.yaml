@@ -11,7 +11,7 @@ spring:
   # Render entrega host/puerto/base/usuario/clave por separado.
   # Si defines SPRING_DATASOURCE_URL, esa variable tiene prioridad.
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:agricultura}?sslmode=prefer
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:agricultura}?sslmode=${DB_SSLMODE:require}
     username: ${DB_USER:postgres}
     password: ${DB_PASSWORD:postgres}
     hikari:

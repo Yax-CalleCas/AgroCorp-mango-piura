@@ -2,27 +2,25 @@
 # Render Blueprint · AgroCorp Mango Piura
 #
 # Servicios:
-#   - agrocorp-db   : PostgreSQL (free)
 #   - agrocorp-api  : Spring Boot en Docker (free)
 #   - agrocorp-web  : Angular estático (gratis)
+#   - Base de datos : Neon (externa). No se crea Postgres en Render.
 #
 # IMPORTANTE
-#   1. Los nombres agrocorp-api / agrocorp-web deben coincidir con:
+#   1. Antes de aplicar el blueprint, crea el proyecto en Neon y ten a mano:
+#      host, puerto, base de datos, usuario y contraseña.
+#      Render te pedirá esos valores (sync: false) al crear el servicio.
+#   2. Los nombres agrocorp-api / agrocorp-web deben coincidir con:
 #        - frontend/src/app/core/config/environment.prod.ts  (apiUrl)
-#        - CORS_ORIGINS de la API (más abajo)
+#        - CORS_ORIGINS de la API
 #      Si Render te asigna otro hostname, actualiza esos dos puntos.
-#   2. RabbitMQ es opcional. Sin broker la app arranca y el catálogo/pedidos
+#   3. Usa el host DIRECTO de Neon (sin "-pooler") para Spring Boot.
+#   4. RabbitMQ es opcional. Sin broker la app arranca y el catálogo/pedidos
 #      funcionan; los listeners y el health de Rabbit quedan desactivados.
 #      Para habilitarlo, crea un CloudAMQP gratuito y agrega sus credenciales
 #      (RABBITMQ_HOST, RABBITMQ_PORT, RABBITMQ_USER, RABBITMQ_PASS, RABBITMQ_VHOST)
 #      y elimina las dos variables SPRING_RABBITMQ_* de abajo.
 # ============================================================================
-
-databases:
-  - name: agrocorp-db
-    databaseName: agricultura
-    user: agrocorp
-    plan: free
 
 services:
   # --------------------------------------------------------------------------
@@ -42,27 +40,17 @@ services:
       - key: JAVA_TOOL_OPTIONS
         value: -XX:MaxRAMPercentage=70
 
-      # Base de datos (Render entrega host/puerto/usuario/clave por separado).
+      # Neon (se completan en el dashboard al aplicar el blueprint).
       - key: DB_HOST
-        fromDatabase:
-          name: agrocorp-db
-          property: host
+        sync: false
       - key: DB_PORT
-        fromDatabase:
-          name: agrocorp-db
-          property: port
+        sync: false
       - key: DB_NAME
-        fromDatabase:
-          name: agrocorp-db
-          property: database
+        sync: false
       - key: DB_USER
-        fromDatabase:
-          name: agrocorp-db
-          property: user
+        sync: false
       - key: DB_PASSWORD
-        fromDatabase:
-          name: agrocorp-db
-          property: password
+        sync: false
 
       # Secretos obligatorios del perfil prod (Render los genera).
       - key: JWT_SECRET
