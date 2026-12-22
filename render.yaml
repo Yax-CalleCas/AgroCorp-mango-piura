@@ -66,9 +66,10 @@ services:
       - key: PAYMENT_MERCHANT_ACCOUNT
         value: 000-0000000000
 
-      # Datos demo iniciales (usuarios y catálogo).
+      # Datos demo iniciales (catálogo y cuentas): DESACTIVADO en producción.
+      # Con false no se crean usuarios demo ni se re-siembra nada al reiniciar.
       - key: APP_SEED_ENABLED
-        value: "true"
+        value: "false"
 
       # Frontend estático autorizado por CORS.
       - key: CORS_ORIGINS

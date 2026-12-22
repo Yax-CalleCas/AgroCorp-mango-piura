@@ -22,11 +22,10 @@ import java.util.List;
  * (sacos y bolsas para sólidos, frascos y bidones para líquidos, sobres para
  * polvos) con precio proporcional al contenido.
  *
- * <p>Además normaliza el inventario heredado: si el stock guardado es menor
- * que una presentación completa, se asume que el valor histórico contaba
- * presentaciones y se convierte a unidad base (8 sacos de 50 kg → 400 kg).
- * Esa conversión solo ocurre una vez, porque después el producto ya tiene
- * presentaciones y el seed no vuelve a tocarlo.
+ * <p>El stock nunca se modifica aquí: siempre está expresado en unidad base
+ * (kg, L...). Un producto con 45 kg y una presentación de 50 kg debe seguir
+ * teniendo 45 kg tras cada reinicio; el stock solo cambia por ventas, compras
+ * o edición manual del inventario.
  */
 @Component
 @Order(4)
@@ -41,11 +40,8 @@ public class PresentacionesSeeder implements CommandLineRunner {
     public void run(String... args) {
         List<ProductoQuimico> productos = productoRepository.findActivos();
         int creadas = 0;
-        int normalizados = 0;
 
         for (ProductoQuimico producto : productos) {
-            normalizados += normalizarStock(producto);
-
             if (producto.getPresentaciones() != null && !producto.getPresentaciones().isEmpty()) {
                 continue;
             }
@@ -65,6 +61,9 @@ public class PresentacionesSeeder implements CommandLineRunner {
                         .activo(true)
                         .build());
             }
+            if (nuevas.isEmpty()) {
+                continue;
+            }
             // Se muta la colección gestionada (nunca se reemplaza la instancia):
             // con orphanRemoval, sustituir la lista rompe el flush de Hibernate.
             if (producto.getPresentaciones() == null) {
@@ -76,26 +75,9 @@ public class PresentacionesSeeder implements CommandLineRunner {
             creadas++;
         }
 
-        if (creadas > 0 || normalizados > 0) {
-            log.info("Presentaciones comerciales: {} productos completados, {} stocks "
-                    + "normalizados a unidad base", creadas, normalizados);
+        if (creadas > 0) {
+            log.info("Presentaciones comerciales: {} productos completados", creadas);
         }
-    }
-
-    /** Interpreta stocks históricos que en realidad contaban presentaciones. */
-    private int normalizarStock(ProductoQuimico producto) {
-        BigDecimal factor = producto.getUnidadesPorPresentacion();
-        BigDecimal stock = producto.getStock();
-        if (factor == null || stock == null || factor.compareTo(BigDecimal.ZERO) <= 0) {
-            return 0;
-        }
-        if (stock.compareTo(BigDecimal.ZERO) > 0 && stock.compareTo(factor) < 0) {
-            producto.setStock(stock.multiply(factor));
-            log.info("Stock normalizado: '{}' {} → {} {} (se interpretaba en presentaciones)",
-                    producto.getNombre(), stock, producto.getStock(), producto.getUnidadMedida());
-            return 1;
-        }
-        return 0;
     }
 
     /** Mantiene compatibles los campos heredados con la primera presentación. */

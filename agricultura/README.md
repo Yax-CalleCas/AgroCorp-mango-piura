@@ -47,22 +47,27 @@ En el perfil `prod` la aplicación **falla al arrancar** si falta un secreto
 
 ---
 
-## 2. Usuarios demo
+## 2. Cuentas iniciales
 
-Creados por `DataSeeder` solo si `app.seed.enabled=true` (por defecto en dev,
-desactivado en prod). **Las contraseñas no se escriben en los logs.**
+El repositorio **no incluye contraseñas ni crea cuentas demo en producción**.
+En Render el seed está desactivado (`APP_SEED_ENABLED=false`); el administrador
+crea las cuentas desde **Panel → Usuarios → Nuevo usuario**.
 
-| Email | Rol | Contraseña (solo desarrollo) |
-|---|---|---|
-| `admin@agrocorp.com` | ADMIN | `AgroCorp2026` |
-| `cajero@agrocorp.com` | CAJERO | `AgroCorp2026` |
-| `agronomo@agrocorp.com` | AGRONOMO | `AgroCorp2026` |
-| `cliente@agrocorp.com` | CLIENTE | `AgroCorp2026` |
-| `maria@agrocorp.com` | CLIENTE | `AgroCorp2026` |
-| `juan@agrocorp.com` | CLIENTE | `AgroCorp2026` |
+Para desarrollo local, si se levanta con `app.seed.enabled=true`, las cuentas
+demo solo se crean cuando se define `DEMO_PASSWORD` (mínimo 12 caracteres). Todas
+usan esa contraseña y nunca se escriben en los logs.
 
-> **BR-A15:** cámbialas antes de cualquier despliegue. El seeder es idempotente:
-> si el email ya existe no lo modifica.
+| Email | Rol |
+|---|---|
+| `admin@agrocorp.com` | ADMIN |
+| `cajero@agrocorp.com` | CAJERO |
+| `agronomo@agrocorp.com` | AGRONOMO |
+| `cliente@agrocorp.com` | CLIENTE |
+| `maria@agrocorp.com` | CLIENTE |
+| `juan@agrocorp.com` | CLIENTE |
+
+> Si `DEMO_PASSWORD` está vacía no se crea ninguna cuenta. El seeder es
+> idempotente: si el email ya existe no lo modifica.
 
 ---
 
@@ -208,13 +213,16 @@ caído.
 ```bash
 BASE=http://localhost:8081/api
 
+# Credenciales de cuentas creadas en tu entorno local
+: "${ADMIN_EMAIL:?}" "${ADMIN_PASSWORD:?}" "${CLIENTE_EMAIL:?}" "${CLIENTE_PASSWORD:?}"
+
 # Login admin
 TOKEN=$(curl -s -X POST $BASE/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"admin@agrocorp.com","password":"AgroCorp2026"}' | jq -r .accessToken)
+  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | jq -r .accessToken)
 
 # Login cliente
 CTOKEN=$(curl -s -X POST $BASE/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"cliente@agrocorp.com","password":"AgroCorp2026"}' | jq -r .accessToken)
+  -d "{\"email\":\"$CLIENTE_EMAIL\",\"password\":\"$CLIENTE_PASSWORD\"}" | jq -r .accessToken)
 
 # BR-P01: modalidad inválida -> 400
 curl -s -X POST $BASE/pedidos/1/pago/intencion -H "Authorization: Bearer $CTOKEN" \

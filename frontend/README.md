@@ -67,15 +67,15 @@ src/app/
    └─ admin/                    Dashboard y gestión del sistema
 ```
 
-## Cuentas de prueba
+## Cuentas de acceso
 
-| Rol | Email | Contraseña |
-|---|---|---|
-| ADMIN | admin@agrocorp.com | admin123 |
-| CLIENTE | cliente@agrocorp.com | cliente123 |
+No hay contraseñas fijas en el repositorio. En producción el administrador crea
+las cuentas desde **Panel → Usuarios → Nuevo usuario**. En desarrollo local las
+cuentas demo solo se crean si se define `DEMO_PASSWORD` (ver README del backend).
 
-> El usuario admin debe tener el rol ADMIN en la base. Si se registra desde la UI,
-> nace como CLIENTE; cámbialo con `UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE nombre='ADMIN') WHERE email='...';`
+> Si un usuario nace como CLIENTE desde el registro público, un administrador
+> puede cambiarle el rol desde el panel; también puede ejecutar
+> `UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE nombre='ADMIN') WHERE email='...';`
 
 ## Restricciones respetadas
 

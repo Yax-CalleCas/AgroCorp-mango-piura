@@ -22,6 +22,12 @@ public class AppProperties {
     @Setter
     public static class Seed {
         private boolean enabled = true;
+
+        /**
+         * Contraseña para las cuentas demo de desarrollo. Sin valor por defecto:
+         * si está vacía no se crea ninguna cuenta demo aunque el seed esté activo.
+         */
+        private String demoPassword = "";
     }
 
     @Getter

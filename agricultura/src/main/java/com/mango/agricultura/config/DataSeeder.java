@@ -36,8 +36,10 @@ import java.util.List;
  * Las imágenes se sirven desde el propio backend en /img/... para no depender
  * de servicios externos. Se puede desactivar con app.seed.enabled=false.
  *
- * BR-A15: usuarios demo documentados en README. Las contraseñas NO se escriben
- * en los logs; solo se informa qué cuentas se crearon.
+ * BR-A15: en producción el seed está desactivado (APP_SEED_ENABLED=false).
+ * Las cuentas demo de desarrollo solo se crean si además se define la variable
+ * DEMO_PASSWORD (mínimo 12 caracteres); no hay contraseñas fijas en el código.
+ * Las contraseñas nunca se escriben en los logs.
  */
 @Component
 @RequiredArgsConstructor
@@ -77,22 +79,32 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     // ------------------------------------------------------------------
-    // Usuarios demo (Piura / AgroCorp)
+    // Usuarios demo (solo desarrollo, con DEMO_PASSWORD explícito)
     // ------------------------------------------------------------------
 
     private void sembrarUsuarios() {
+        String demoPassword = appProperties.getSeed().getDemoPassword();
+        if (demoPassword == null || demoPassword.isBlank()) {
+            log.info("Usuarios demo omitidos: define DEMO_PASSWORD (solo desarrollo) para crearlos");
+            return;
+        }
+        if (demoPassword.length() < 12) {
+            log.warn("Usuarios demo omitidos: DEMO_PASSWORD debe tener al menos 12 caracteres");
+            return;
+        }
+
         crearUsuarioSiNoExiste("Administrador Piura", "admin@agrocorp.com",
-                "AgroCorp2026", "999000111", "ADMIN");
+                demoPassword, "999000111", "ADMIN");
         crearUsuarioSiNoExiste("Cajero Piura", "cajero@agrocorp.com",
-                "AgroCorp2026", "999000112", "CAJERO");
+                demoPassword, "999000112", "CAJERO");
         crearUsuarioSiNoExiste("Ing. Agrónomo Piura", "agronomo@agrocorp.com",
-                "AgroCorp2026", "999000222", "AGRONOMO");
+                demoPassword, "999000222", "AGRONOMO");
         crearUsuarioSiNoExiste("Productor Local Sullana", "cliente@agrocorp.com",
-                "AgroCorp2026", "999000333", "CLIENTE");
+                demoPassword, "999000333", "CLIENTE");
         crearUsuarioSiNoExiste("María Torres", "maria@agrocorp.com",
-                "AgroCorp2026", "999000444", "CLIENTE");
+                demoPassword, "999000444", "CLIENTE");
         crearUsuarioSiNoExiste("Juan Quispe", "juan@agrocorp.com",
-                "AgroCorp2026", "999000555", "CLIENTE");
+                demoPassword, "999000555", "CLIENTE");
     }
 
     private void crearUsuarioSiNoExiste(String nombre, String email, String password,

@@ -1,6 +1,8 @@
 app:
   seed:
     enabled: ${APP_SEED_ENABLED:true}
+    # Solo desarrollo: si está vacío (por defecto) no se crean cuentas demo.
+    demo-password: ${DEMO_PASSWORD:}
   imagenes:
     # Carpeta donde el panel guarda las imágenes subidas; se sirve en /img/**.
     dir: ${APP_IMAGENES_DIR:uploads}
