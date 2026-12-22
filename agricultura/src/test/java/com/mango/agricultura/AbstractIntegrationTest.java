@@ -54,5 +54,14 @@ public abstract class AbstractIntegrationTest {
         registry.add("app.pago.qr.expiracion-minutos", () -> "15");
         registry.add("app.pago.expiracion-job-ms", () -> "3600000");
         registry.add("app.pedido.expiracion-job-ms", () -> "3600000");
+
+        // S1/C4: secretos obligatorios (>= 32 caracteres) solo para tests.
+        registry.add("app.jwt.secret", () -> "test-solo-integracion-jwt-secret-agrocorp-2026");
+        registry.add("app.pago.qr.secret", () -> "test-solo-integracion-qr-secret-agrocorp-2026");
+        registry.add("app.pago.webhook.secret", () -> "test-solo-integracion-webhook-secret-agrocorp-2026");
+        // Datos de comercio válidos solo para tests (no son valores reales).
+        registry.add("app.pago.qr.merchant-name", () -> "Comercio Pruebas SAC");
+        registry.add("app.pago.qr.merchant-account", () -> "200-1234567890");
+        registry.add("app.pago.qr.merchant-cci", () -> "00212345678901234567");
     }
 }

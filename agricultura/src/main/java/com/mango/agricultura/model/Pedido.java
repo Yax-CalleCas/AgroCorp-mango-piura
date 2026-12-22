@@ -62,6 +62,33 @@ public class Pedido {
     @Column(name = "expira_en")
     private LocalDateTime expiraEn;
 
+    // --- N10: datos de entrega y comprobante ---
+
+    /** RECOJO (en tienda) o ENVIO (a domicilio). */
+    @Column(name = "modo_entrega", length = 20)
+    private String modoEntrega;
+
+    /** Dirección de entrega; obligatoria cuando modoEntrega = ENVIO. */
+    @Column(name = "direccion_entrega", length = 255)
+    private String direccionEntrega;
+
+    /** Costo de envío calculado por el servidor (0 para RECOJO). */
+    @Column(name = "costo_envio", precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal costoEnvio = BigDecimal.ZERO;
+
+    /** BOLETA (DNI de 8 dígitos) o FACTURA (RUC de 11 dígitos + razón social). */
+    @Column(name = "tipo_comprobante", length = 20)
+    private String tipoComprobante;
+
+    /** DNI o RUC del receptor del comprobante. */
+    @Column(name = "documento_receptor", length = 20)
+    private String documentoReceptor;
+
+    /** Razón social del receptor; obligatoria para FACTURA. */
+    @Column(name = "razon_social", length = 200)
+    private String razonSocial;
+
     /**
      * Marca de idempotencia de la devolución de stock (BR-P17).
      * Si es true, una segunda cancelación no vuelve a sumar inventario.

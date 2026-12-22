@@ -101,6 +101,9 @@ class PedidoServiceImplTest {
         prepararGuardado(cliente, producto);
 
         PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(1, 3)))
                 .build();
 
@@ -124,6 +127,9 @@ class PedidoServiceImplTest {
         when(productoRepository.findByIdForUpdate(2)).thenReturn(Optional.of(producto));
 
         PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(2, 5)))
                 .build();
 
@@ -142,6 +148,9 @@ class PedidoServiceImplTest {
         prepararGuardado(cliente, a, b);
 
         PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(
                         new PedidoRequestDto.ItemPedidoRequestDto(1, 2),
                         new PedidoRequestDto.ItemPedidoRequestDto(2, 1)))
@@ -163,6 +172,9 @@ class PedidoServiceImplTest {
         prepararGuardado(cliente, producto);
 
         PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(4, 2)))
                 .build();
 
@@ -182,6 +194,9 @@ class PedidoServiceImplTest {
         prepararGuardado(cliente, producto);
 
         PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(6, 3)))
                 .build();
 

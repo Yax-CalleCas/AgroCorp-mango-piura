@@ -21,6 +21,13 @@ public interface PedidoService {
     PedidoDto cambiarEstado(Integer id, String nuevoEstado);
 
     /**
+     * N1: cancela un pedido impago vencido sin usuario autenticado (job de
+     * expiración). Corre en su propia transacción y sin control de propietario.
+     * Devuelve null si el pedido ya no requiere cancelación.
+     */
+    PedidoDto cancelarPorSistema(Integer id);
+
+    /**
      * @deprecated usar {@code PagoService.crearIntencion}.
      * Se conserva como wrapper hasta que los clientes migren (sección 11).
      */

@@ -2,6 +2,7 @@ package com.mango.agricultura.service.payment;
 
 import com.mango.agricultura.exception.PagoRechazadoException;
 import com.mango.agricultura.model.EstadoPago;
+import com.mango.agricultura.model.ModalidadPago;
 import com.mango.agricultura.model.MotivoRechazo;
 import com.mango.agricultura.model.Pago;
 import com.mango.agricultura.model.Pedido;
@@ -19,11 +20,11 @@ import java.time.LocalDateTime;
  * Orden de comprobaciones:
  *  1. Pedido existe y pertenece al usuario      (se valida antes, en el servicio)
  *  2. Estado del pedido == PENDIENTE
- *  3. No existe pago activo distinto del que se confirma
+ *  3. Estado del pago apto para aprobar: EN_VERIFICACION, o PENDIENTE de caja
  *  4. montoRecibido.compareTo(total) == 0
  *  5. Moneda == PEN
  *  6. referenciaQr == la del QR vigente
- *  7. qrExpiraEn > now()
+ *  7. qrExpiraEn > now()                        (solo al declarar)
  *  8. codigoOperacion no existe en otro pago
  *  9. El proveedor reporta APROBADO/SETTLED
  */
@@ -82,6 +83,12 @@ public class PagoValidator {
     /**
      * Validación completa antes de marcar COMPLETADO (aprobación admin o
      * webhook aprobado). Incluye la comparación del monto realmente recibido.
+     *
+     * <p>N5: solo se aprueba un pago EN_VERIFICACION (el cliente ya declaró la
+     * transferencia y espera revisión humana) o un pago PENDIENTE de caja
+     * (PAGO_EN_TIENDA) cuyo pedido sigue vigente. Un pago PENDIENTE de QR no
+     * tiene comprobante declarado; EXPIRADO, RECHAZADO, REEMBOLSADO o
+     * COMPLETADO nunca se aprueban.
      */
     public void validarAprobacion(Pedido pedido, Pago pago, BigDecimal montoRecibido,
                                   String codigoOperacion) {
@@ -92,10 +99,7 @@ public class PagoValidator {
                     pedido, montoRecibido, pago.getId());
         }
 
-        if (EstadoPago.COMPLETADO.equalsIgnoreCase(pago.getEstadoPago())) {
-            throw rechazo(MotivoRechazo.ORDEN_INVALIDA,
-                    "El pago ya está COMPLETADO.", pedido, montoRecibido, pago.getId());
-        }
+        validarEstadoAprobable(pedido, pago, montoRecibido);
 
         if (montoRecibido == null || montoRecibido.compareTo(pedido.getTotal()) != 0) {
             throw rechazo(MotivoRechazo.MONTO_NO_COINCIDE,
@@ -103,9 +107,42 @@ public class PagoValidator {
                     pedido, montoRecibido, pago.getId());
         }
 
-        validarMoneda(pago.getMoneda(), pedido);
+        // BR-P04: moneda única PEN (la aprobación no admite moneda nula).
+        if (!MONEDA_PEN.equalsIgnoreCase(pago.getMoneda())) {
+            throw rechazo(MotivoRechazo.MONEDA_INVALIDA,
+                    "Solo se aceptan pagos en soles (PEN).",
+                    pedido, montoRecibido, pago.getId());
+        }
 
         validarCodigoUnico(codigoOperacion, pago.getId(), pedido, montoRecibido);
+    }
+
+    private void validarEstadoAprobable(Pedido pedido, Pago pago, BigDecimal montoRecibido) {
+        String estado = pago.getEstadoPago() == null ? "" : pago.getEstadoPago().toUpperCase();
+
+        if (EstadoPago.EN_VERIFICACION.equals(estado)) {
+            return;
+        }
+
+        if (EstadoPago.PENDIENTE.equals(estado)) {
+            if (!ModalidadPago.PAGO_EN_TIENDA.equalsIgnoreCase(pago.getMetodoPago())) {
+                throw rechazo(MotivoRechazo.ESTADO_PAGO_INVALIDO,
+                        "El pago aún no tiene comprobante declarado: no se puede aprobar.",
+                        pedido, montoRecibido, pago.getId());
+            }
+            // N3: la vigencia del pago en caja es la del pedido.
+            LocalDateTime ahora = LocalDateTime.now();
+            if (pedido.getExpiraEn() != null && !pedido.getExpiraEn().isAfter(ahora)) {
+                throw rechazo(MotivoRechazo.ESTADO_PAGO_INVALIDO,
+                        "El pedido expiró: el cobro en tienda ya no está vigente.",
+                        pedido, montoRecibido, pago.getId());
+            }
+            return;
+        }
+
+        throw rechazo(MotivoRechazo.ESTADO_PAGO_INVALIDO,
+                "El pago está en estado " + estado + " y no se puede aprobar.",
+                pedido, montoRecibido, pago.getId());
     }
 
     /** BR-P09/P10: pedido PAGADO, CANCELADO o ENTREGADO no admite pagos. */

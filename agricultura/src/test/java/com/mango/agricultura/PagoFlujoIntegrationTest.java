@@ -197,6 +197,9 @@ class PagoFlujoIntegrationTest extends AbstractIntegrationTest {
 
     private com.mango.agricultura.dto.PedidoDto crearPedido(Integer productoId, int cantidad) {
         return pedidoService.registrar(PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(productoId, cantidad)))
                 .build());
     }

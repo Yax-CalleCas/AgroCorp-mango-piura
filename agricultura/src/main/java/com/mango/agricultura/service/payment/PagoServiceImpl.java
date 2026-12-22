@@ -1,6 +1,7 @@
 package com.mango.agricultura.service.payment;
 
 import com.mango.agricultura.config.PagoProperties;
+import com.mango.agricultura.config.PedidoProperties;
 import com.mango.agricultura.dto.AprobarPagoRequestDto;
 import com.mango.agricultura.dto.ConfirmarTiendaRequestDto;
 import com.mango.agricultura.dto.PagoConfirmarRequestDto;
@@ -39,6 +40,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -48,7 +50,11 @@ import java.util.UUID;
  * Principios:
  *  - El servidor es la única fuente de verdad de montos (BR-P02).
  *  - Un pago solo se COMPLETA con verificación APROBADA (BR-P11/P19).
- *  - El pedido se bloquea con PESSIMISTIC_WRITE antes de decidir (BR-P16).
+ *  - Orden de bloqueo fijo: primero Pedido, después Pago (evita deadlocks).
+ *  - N2: solo expiran pagos PENDIENTE de QR; un pago EN_VERIFICACION espera
+ *    revisión humana. N3: el pago de caja vive hasta que vence el pedido.
+ *  - N5: solo se aprueban pagos EN_VERIFICACION o PENDIENTE de caja.
+ *  - N4: el webhook aplica la misma regla y jamás revive un pedido cancelado.
  *  - Todo cambio de estado deja evento inmutable y outbox (BR-P18/BR-M09).
  */
 @Service
@@ -57,6 +63,7 @@ import java.util.UUID;
 public class PagoServiceImpl implements PagoService {
 
     private static final String MONEDA_PEN = "PEN";
+    private static final String ROL_ADMIN = "ADMIN";
     private static final String ROL_CAJERO = "CAJERO";
 
     private final PedidoRepository pedidoRepository;
@@ -68,6 +75,7 @@ public class PagoServiceImpl implements PagoService {
     private final QrPayloadBuilder qrPayloadBuilder;
     private final QrGeneratorService qrGenerator;
     private final PagoProperties pagoProperties;
+    private final PedidoProperties pedidoProperties;
     private final PagoEventoService eventoService;
     private final ContextoPeticionFactory contextoFactory;
 
@@ -83,12 +91,19 @@ public class PagoServiceImpl implements PagoService {
 
         validarPropietario(pedido);
 
-        String modalidad = normalizarModalidad(request.getModalidadPago());
+        String modalidad = normalizarModalidad(request != null ? request.getModalidadPago() : null);
 
         if (!"PENDIENTE".equalsIgnoreCase(pedido.getEstadoPedido())) {
             throw new BusinessException(
                     "Solo se puede iniciar el pago de un pedido PENDIENTE. Estado actual: "
                             + pedido.getEstadoPedido(), HttpStatus.CONFLICT, "ORDEN_INVALIDA");
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+        if (pedido.getExpiraEn() != null && !pedido.getExpiraEn().isAfter(ahora)) {
+            throw new BusinessException(
+                    "El pedido expiró. Crea un pedido nuevo para continuar.",
+                    HttpStatus.CONFLICT, "ORDEN_EXPIRADA");
         }
 
         // BR-P05: si ya existe un pago activo, se reutiliza (idempotencia del
@@ -106,10 +121,18 @@ public class PagoServiceImpl implements PagoService {
             return construirRespuesta(pedido, activo);
         }
 
+        // C4: sin datos reales del comercio, la transferencia QR no se ofrece.
+        if (ModalidadPago.TRANSFERENCIA_QR.equals(modalidad)
+                && !pagoProperties.isTransferenciaQrDisponible()) {
+            throw new BusinessException(
+                    "El pago por transferencia QR no está disponible. Usa PAGO_EN_TIENDA.",
+                    HttpStatus.CONFLICT, "TRANSFERENCIA_QR_NO_DISPONIBLE");
+        }
+
         if (activo != null && EstadoPago.PENDIENTE.equalsIgnoreCase(activo.getEstadoPago())
                 && activo.getQrExpiraEn() != null
-                && activo.getQrExpiraEn().isAfter(LocalDateTime.now())
-                && modalidad.equals(activo.getMetodoPago())) {
+                && activo.getQrExpiraEn().isAfter(ahora)
+                && modalidad.equalsIgnoreCase(activo.getMetodoPago())) {
             return construirRespuesta(pedido, activo);
         }
 
@@ -120,11 +143,24 @@ public class PagoServiceImpl implements PagoService {
             expirarAnterior(activo);
         }
 
-        Pago pago = crearPago(pedido, modalidad, request.getProveedor());
+        boolean esTienda = ModalidadPago.PAGO_EN_TIENDA.equals(modalidad);
+
+        // N9: la reserva por QR se acorta a expiracionQrHoras; en caja rige el
+        // plazo normal del pedido (N3: el pago en tienda no expira a los 15 min).
+        if (esTienda) {
+            pedido.setExpiraEn(ahora.plusHours(Math.max(1, pedidoProperties.getExpiracionHoras())));
+        } else {
+            LocalDateTime limiteQr = ahora.plusHours(Math.max(1, pedidoProperties.getExpiracionQrHoras()));
+            if (pedido.getExpiraEn() == null || limiteQr.isBefore(pedido.getExpiraEn())) {
+                pedido.setExpiraEn(limiteQr);
+            }
+        }
+
+        Pago pago = crearPago(pedido, modalidad, request != null ? request.getProveedor() : null);
         pagoRepository.save(pago);
 
         pedido.setModalidadPago(modalidad);
-        if (ModalidadPago.PAGO_EN_TIENDA.equals(modalidad)) {
+        if (esTienda) {
             // BR-P12: el pedido sigue PENDIENTE; no se marca pagado.
             pago.setProveedor("CAJA");
             pago.setEstadoPago(EstadoPago.PENDIENTE);
@@ -144,7 +180,21 @@ public class PagoServiceImpl implements PagoService {
 
     private Pago crearPago(Pedido pedido, String modalidad, String proveedor) {
         LocalDateTime ahora = LocalDateTime.now();
-        LocalDateTime expira = ahora.plusMinutes(pagoProperties.getQr().getExpiracionMinutos());
+        boolean esTienda = ModalidadPago.PAGO_EN_TIENDA.equals(modalidad);
+
+        LocalDateTime expira;
+        if (esTienda) {
+            // N3: la vigencia del pago en caja es la del pedido.
+            expira = pedido.getExpiraEn() != null && pedido.getExpiraEn().isAfter(ahora)
+                    ? pedido.getExpiraEn()
+                    : ahora.plusHours(Math.max(1, pedidoProperties.getExpiracionHoras()));
+        } else {
+            LocalDateTime limiteQr = ahora.plusMinutes(
+                    Math.max(1, pagoProperties.getQr().getExpiracionMinutos()));
+            expira = pedido.getExpiraEn() != null && pedido.getExpiraEn().isBefore(limiteQr)
+                    ? pedido.getExpiraEn() : limiteQr;
+        }
+
         String referencia = generarReferencia();
         String token = UUID.randomUUID().toString().replace("-", "");
 
@@ -161,8 +211,11 @@ public class PagoServiceImpl implements PagoService {
                 .qrExpiraEn(expira)
                 .build();
 
-        // El payload se calcula con la entidad ya rellenada.
-        pago.setQrPayload(qrPayloadBuilder.construir(pedido, pago));
+        // Solo la transferencia QR lleva payload de QR. El pago en tienda no
+        // genera QR ni payload firmado.
+        if (!esTienda) {
+            pago.setQrPayload(qrPayloadBuilder.construir(pedido, pago));
+        }
         return pago;
     }
 
@@ -195,6 +248,19 @@ public class PagoServiceImpl implements PagoService {
             throw new BusinessException(
                     "Este pedido se paga en tienda: no requiere declaración de transferencia.",
                     HttpStatus.CONFLICT, "MODALIDAD_INVALIDA");
+        }
+
+        // N2: un pago ya EN_VERIFICACION no vuelve a validarse contra el QR
+        // (que puede haber vencido): permanece en la cola de conciliación.
+        if (EstadoPago.EN_VERIFICACION.equalsIgnoreCase(pago.getEstadoPago())) {
+            String codigo = request != null ? request.getCodigoOperacion() : null;
+            if (StringUtils.hasText(codigo) && codigo.equalsIgnoreCase(pago.getCodigoOperacion())) {
+                return pedidoMapper.toDto(pago, eventos(pago.getId())); // idempotente
+            }
+            throw new BusinessException(
+                    "El pago ya está EN_VERIFICACION con otro código de operación. "
+                            + "Espera la revisión del administrador.",
+                    HttpStatus.CONFLICT, "PAGO_EN_VERIFICACION");
         }
 
         // Regla única: valida pedido, moneda, monto exacto, referencia y QR.
@@ -281,6 +347,12 @@ public class PagoServiceImpl implements PagoService {
                         "El pedido no tiene una intención de pago vigente.",
                         HttpStatus.NOT_FOUND, "SIN_INTENCION"));
 
+        // N3: el pago en tienda no genera QR.
+        if (!ModalidadPago.TRANSFERENCIA_QR.equalsIgnoreCase(pago.getMetodoPago())) {
+            throw new BusinessException("El pago en tienda no tiene QR asociado.",
+                    HttpStatus.CONFLICT, "MODALIDAD_INVALIDA");
+        }
+
         if (!EstadoPago.PENDIENTE.equalsIgnoreCase(pago.getEstadoPago())) {
             throw new BusinessException("El QR solo está disponible para un pago PENDIENTE.",
                     HttpStatus.CONFLICT, "ESTADO_PAGO_INVALIDO");
@@ -302,26 +374,38 @@ public class PagoServiceImpl implements PagoService {
     public PagoDto aprobar(Integer pagoId, AprobarPagoRequestDto request) {
         requireRolAdminOCajero();
 
+        Pago referencia = pagoRepository.findById(pagoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago", pagoId));
+        Integer pedidoId = referencia.getPedido().getId();
+
+        // Orden de bloqueo fijo: Pedido primero, Pago después.
+        Pedido pedido = pedidoRepository.findByIdForUpdate(pedidoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido", pedidoId));
         Pago pago = pagoRepository.findByIdForUpdate(pagoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago", pagoId));
-        Pedido pedido = pedidoRepository.findByIdForUpdate(pago.getPedido().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Pedido", pago.getPedido().getId()));
 
-        requirePropietarioPago(pedido);
+        requireCajeroSoloCaja(pago);
+        requirePropietarioPago(pedido, pago);
 
         String codigo = StringUtils.hasText(request.getCodigoOperacion())
                 ? request.getCodigoOperacion().trim() : pago.getCodigoOperacion();
 
+        // N5: solo EN_VERIFICACION o PENDIENTE de caja.
         pagoValidator.validarAprobacion(pedido, pago, request.getMontoRecibido(), codigo);
 
         pago.setMontoRecibido(request.getMontoRecibido());
-        pago.setCodigoOperacion(codigo);
+        if (StringUtils.hasText(codigo)) {
+            pago.setCodigoOperacion(codigo);
+        } else if (ModalidadPago.PAGO_EN_TIENDA.equalsIgnoreCase(pago.getMetodoPago())) {
+            pago.setCodigoOperacion(generarCodigoCaja(pedido.getId()));
+        }
         if (StringUtils.hasText(request.getObservacion())) {
             pago.setObservacion(truncar(request.getObservacion(), 255));
         }
 
         ResultadoVerificacion resultado = ResultadoVerificacion.aprobado(
-                codigo, request.getMontoRecibido(), pago.getMoneda(), "CONCILIACION_MANUAL");
+                pago.getCodigoOperacion(), request.getMontoRecibido(), pago.getMoneda(),
+                "CONCILIACION_MANUAL");
 
         completarPago(pedido, pago, resultado, "APROBACION_ADMIN");
         return pedidoMapper.toDto(pago, eventos(pago.getId()));
@@ -332,9 +416,16 @@ public class PagoServiceImpl implements PagoService {
     public PagoDto rechazar(Integer pagoId, RechazarPagoRequestDto request) {
         requireRolAdminOCajero();
 
+        Pago referencia = pagoRepository.findById(pagoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago", pagoId));
+        Integer pedidoId = referencia.getPedido().getId();
+
+        Pedido pedido = pedidoRepository.findByIdForUpdate(pedidoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido", pedidoId));
         Pago pago = pagoRepository.findByIdForUpdate(pagoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago", pagoId));
-        Pedido pedido = pago.getPedido();
+
+        requireCajeroSoloCaja(pago);
 
         if (EstadoPago.COMPLETADO.equalsIgnoreCase(pago.getEstadoPago())) {
             throw new BusinessException(
@@ -383,24 +474,25 @@ public class PagoServiceImpl implements PagoService {
         Pago pago = pagoRepository.findActivoPorPedidoForUpdate(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago del pedido", pedidoId));
 
+        // N3/N5: el pago PENDIENTE de caja es válido mientras el pedido no venza.
         pagoValidator.validarAprobacion(pedido, pago, pedido.getTotal(), null);
 
+        String codigo = generarCodigoCaja(pedidoId);
         pago.setMontoRecibido(pedido.getTotal());
-        pago.setCodigoOperacion("CAJA-" + pedidoId + "-" + System.currentTimeMillis());
+        pago.setCodigoOperacion(codigo);
         if (StringUtils.hasText(request != null ? request.getObservacion() : null)) {
             pago.setObservacion(truncar(request.getObservacion(), 255));
         }
 
         completarPago(pedido, pago,
-                ResultadoVerificacion.aprobado(pago.getCodigoOperacion(), pedido.getTotal(),
-                        MONEDA_PEN, "CAJA"),
+                ResultadoVerificacion.aprobado(codigo, pedido.getTotal(), MONEDA_PEN, "CAJA"),
                 "COBRO_EN_TIENDA");
 
         return pedidoMapper.toDto(pago, eventos(pago.getId()));
     }
 
     // ==================================================================
-    // 5. Reembolso por cancelación (BR-P17)
+    // 5. Reembolso por cancelación (BR-P17 / N6)
     // ==================================================================
 
     @Override
@@ -410,21 +502,65 @@ public class PagoServiceImpl implements PagoService {
         if (pago == null) {
             return;
         }
-        if (EstadoPago.REEMBOLSADO.equalsIgnoreCase(pago.getEstadoPago())) {
+        ContextoPeticion ctx = contexto != null ? contexto : ContextoPeticion.sistema();
+        String estado = pago.getEstadoPago() == null ? "" : pago.getEstadoPago().toUpperCase(Locale.ROOT);
+        LocalDateTime ahora = LocalDateTime.now();
+
+        if (EstadoPago.REEMBOLSADO.equals(estado)) {
             return; // idempotente
-        }
-        if (!EstadoPago.COMPLETADO.equalsIgnoreCase(pago.getEstadoPago())) {
-            return; // solo se reembolsa lo cobrado
         }
 
         String anterior = pago.getEstadoPago();
-        pago.setEstadoPago(EstadoPago.REEMBOLSADO);
-        pago.setVerificadoPor(contexto.actorId());
-        pago.setVerificadoEn(LocalDateTime.now());
-        pagoRepository.save(pago);
 
-        eventoService.registrar(pago, anterior, EstadoPago.REEMBOLSADO, pago.getMontoRecibido(),
-                "CANCELACION_PEDIDO", contexto);
+        if (EstadoPago.COMPLETADO.equals(estado)) {
+            // Dinero cobrado: queda registrado como reembolsado por cancelación.
+            pago.setEstadoPago(EstadoPago.REEMBOLSADO);
+            pago.setVerificadoPor(ctx.actorId());
+            pago.setVerificadoEn(ahora);
+            pagoRepository.save(pago);
+
+            eventoService.registrar(pago, anterior, EstadoPago.REEMBOLSADO, pago.getMontoRecibido(),
+                    "CANCELACION_PEDIDO", ctx);
+        } else if (EstadoPago.EN_VERIFICACION.equals(estado)) {
+            // N6: el cliente ya declaró una transferencia. Al cancelar, el pago
+            // no puede desaparecer: queda RECHAZADO con motivo PEDIDO_CANCELADO
+            // y observación de devolución para gestión manual.
+            pago.setEstadoPago(EstadoPago.RECHAZADO);
+            pago.setMotivoRechazo(MotivoRechazo.PEDIDO_CANCELADO);
+            pago.setObservacion(truncar(
+                    "Pedido cancelado con transferencia en verificación: si el cliente transfirió, corresponde devolución.",
+                    255));
+            pago.setVerificadoPor(ctx.actorId());
+            pago.setVerificadoEn(ahora);
+            pagoRepository.save(pago);
+
+            BigDecimal monto = pago.getMontoRecibido() != null
+                    ? pago.getMontoRecibido() : pago.getMontoEsperado();
+            eventoService.registrar(pago, anterior, EstadoPago.RECHAZADO, monto,
+                    MotivoRechazo.PEDIDO_CANCELADO, ctx);
+        } else if (EstadoPago.PENDIENTE.equals(estado)) {
+            pago.setEstadoPago(EstadoPago.EXPIRADO);
+            pago.setMotivoRechazo(MotivoRechazo.PEDIDO_CANCELADO);
+            pago.setObservacion(truncar("Pedido cancelado antes del pago.", 255));
+            pago.setVerificadoPor(ctx.actorId());
+            pago.setVerificadoEn(ahora);
+            pagoRepository.save(pago);
+
+            eventoService.registrar(pago, anterior, EstadoPago.EXPIRADO, pago.getMontoEsperado(),
+                    MotivoRechazo.PEDIDO_CANCELADO, ctx);
+        }
+        // RECHAZADO / EXPIRADO: ya no hay nada que regularizar.
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean tienePagoEnVerificacion(Integer pedidoId) {
+        return pagoRepository.tienePagoEnVerificacion(pedidoId);
+    }
+
+    @Override
+    public boolean transferenciaQrDisponible() {
+        return pagoProperties.isTransferenciaQrDisponible();
     }
 
     // ==================================================================
@@ -434,8 +570,12 @@ public class PagoServiceImpl implements PagoService {
     @Override
     @Transactional
     public boolean expirarSiCorresponde(Pago pago) {
-        if (!EstadoPago.PENDIENTE.equalsIgnoreCase(pago.getEstadoPago())
-                && !EstadoPago.EN_VERIFICACION.equalsIgnoreCase(pago.getEstadoPago())) {
+        // N2/N3: solo expira PENDIENTE de TRANSFERENCIA_QR. EN_VERIFICACION y
+        // los pagos de caja (PAGO_EN_TIENDA) nunca expiran por este job.
+        if (!EstadoPago.PENDIENTE.equalsIgnoreCase(pago.getEstadoPago())) {
+            return false;
+        }
+        if (!ModalidadPago.TRANSFERENCIA_QR.equalsIgnoreCase(pago.getMetodoPago())) {
             return false;
         }
         if (pago.getQrExpiraEn() != null && pago.getQrExpiraEn().isAfter(LocalDateTime.now())) {
@@ -453,51 +593,114 @@ public class PagoServiceImpl implements PagoService {
     }
 
     // ==================================================================
-    // 7. Webhook (idempotente por transactionId)
+    // 7. Webhook (idempotente por transactionId, N4)
     // ==================================================================
 
     @Override
     @Transactional(noRollbackFor = PagoRechazadoException.class)
     public PagoDto confirmarDesdeWebhook(String referenciaQr, String transactionId,
                                          BigDecimal monto, String moneda) {
-        Pago pago = pagoRepository.findByReferenciaQr(referenciaQr)
+        if (!StringUtils.hasText(referenciaQr) || !StringUtils.hasText(transactionId)) {
+            throw new BusinessException("El webhook requiere referencia y transactionId.",
+                    HttpStatus.BAD_REQUEST, "WEBHOOK_INCOMPLETO");
+        }
+        String tx = transactionId.trim();
+
+        Pago pagoRef = pagoRepository.findByReferenciaQr(referenciaQr)
                 .orElseThrow(() -> new ResourceNotFoundException("Pago con referencia", 0));
+        Integer pedidoId = pagoRef.getPedido().getId();
+
+        // Bloqueo en orden fijo: Pedido primero, Pago después.
+        Pedido pedido = pedidoRepository.findByIdForUpdate(pedidoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido", pedidoId));
+        Pago pago = pagoRepository.findByIdForUpdate(pagoRef.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Pago", pagoRef.getId()));
 
         // Idempotencia: si el transactionId ya está registrado en otro pago, no
         // se duplica el efecto.
-        pagoRepository.findByCodigoOperacionIgnoreCase(transactionId)
+        pagoRepository.findByCodigoOperacionIgnoreCase(tx)
                 .filter(otro -> !otro.getId().equals(pago.getId()))
                 .ifPresent(otro -> {
                     throw new PagoRechazadoException(MotivoRechazo.CODIGO_DUPLICADO,
-                            "El transactionId ya fue procesado.", pago.getMontoEsperado(),
-                            monto, MONEDA_PEN, pago.getPedido().getId());
+                            "El transactionId ya fue procesado.", pedido.getTotal(),
+                            monto, MONEDA_PEN, pedido.getId());
                 });
 
         if (EstadoPago.COMPLETADO.equalsIgnoreCase(pago.getEstadoPago())) {
-            return pedidoMapper.toDto(pago, eventos(pago.getId()));
+            if (tx.equalsIgnoreCase(pago.getCodigoOperacion())) {
+                return pedidoMapper.toDto(pago, eventos(pago.getId()));
+            }
+            throw new PagoRechazadoException(MotivoRechazo.CODIGO_DUPLICADO,
+                    "El pago ya fue completado con otro transactionId.", pedido.getTotal(),
+                    monto, MONEDA_PEN, pedido.getId());
         }
 
-        Pedido pedido = pedidoRepository.findByIdForUpdate(pago.getPedido().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Pedido", pago.getPedido().getId()));
-
-        if (monto == null || monto.compareTo(pedido.getTotal()) != 0) {
-            throw new PagoRechazadoException(MotivoRechazo.MONTO_NO_COINCIDE,
-                    "El monto del webhook no coincide con el total del pedido.",
+        // N4: un pedido cancelado o en otro estado no puede volver a PAGADO.
+        // El cobro recibido queda registrado en el pago como RECHAZADO para
+        // devolución manual; nunca se marca el pedido como PAGADO.
+        if (!"PENDIENTE".equalsIgnoreCase(pedido.getEstadoPedido())) {
+            registrarCobroSobrePedidoNoPagable(pedido, pago, tx, monto);
+            throw new PagoRechazadoException(MotivoRechazo.ORDEN_INVALIDA,
+                    "El pedido está " + pedido.getEstadoPedido() + ": no se marca PAGADO. "
+                            + "Cobro registrado para devolución manual.",
                     pedido.getTotal(), monto, MONEDA_PEN, pedido.getId());
+        }
+
+        if (monto == null) {
+            throw new PagoRechazadoException(MotivoRechazo.MONTO_NO_COINCIDE,
+                    "El webhook no incluyó el monto.", pedido.getTotal(), null,
+                    MONEDA_PEN, pedido.getId());
         }
         if (moneda != null && !MONEDA_PEN.equalsIgnoreCase(moneda)) {
             throw new PagoRechazadoException(MotivoRechazo.MONEDA_INVALIDA,
                     "Solo se aceptan pagos en PEN.", pedido.getTotal(), monto, moneda, pedido.getId());
         }
 
+        // Misma regla única que la aprobación manual (N4/N5).
+        pagoValidator.validarAprobacion(pedido, pago, monto, tx);
+
         pago.setMontoRecibido(monto);
-        pago.setCodigoOperacion(transactionId);
+        pago.setCodigoOperacion(tx);
 
         completarPago(pedido, pago,
-                ResultadoVerificacion.aprobado(transactionId, monto, MONEDA_PEN, transactionId),
+                ResultadoVerificacion.aprobado(tx, monto, MONEDA_PEN, tx),
                 "WEBHOOK_BANCO");
 
         return pedidoMapper.toDto(pago, eventos(pago.getId()));
+    }
+
+    /**
+     * N4: deja constancia del cobro recibido para un pedido que ya no es
+     * PENDIENTE (p. ej. CANCELADO). El pago queda RECHAZADO con motivo
+     * ORDEN_INVALIDA y observación de devolución pendiente.
+     */
+    private void registrarCobroSobrePedidoNoPagable(Pedido pedido, Pago pago,
+                                                    String transactionId, BigDecimal monto) {
+        String estado = pago.getEstadoPago() == null ? "" : pago.getEstadoPago().toUpperCase(Locale.ROOT);
+
+        if (EstadoPago.REEMBOLSADO.equals(estado)) {
+            // El dinero ya fue registrado y reembolsado: no se revierte el estado.
+            return;
+        }
+        if (EstadoPago.RECHAZADO.equals(estado)
+                && transactionId.equalsIgnoreCase(pago.getCodigoOperacion())
+                && MotivoRechazo.ORDEN_INVALIDA.equals(pago.getMotivoRechazo())) {
+            return; // reintento idempotente del webhook
+        }
+
+        String observacion = "Pedido " + pedido.getEstadoPedido() + ": cobro recibido por webhook ("
+                + transactionId + "); requiere devolución/reembolso manual.";
+        pago.setEstadoPago(EstadoPago.RECHAZADO);
+        pago.setMotivoRechazo(MotivoRechazo.ORDEN_INVALIDA);
+        pago.setObservacion(truncar(observacion, 255));
+        pago.setMontoRecibido(monto);
+        pago.setCodigoOperacion(transactionId);
+        pago.setVerificadoPor(null);
+        pago.setVerificadoEn(LocalDateTime.now());
+        pagoRepository.save(pago);
+
+        eventoService.registrar(pago, estado, EstadoPago.RECHAZADO, monto,
+                MotivoRechazo.ORDEN_INVALIDA, contextoFactory.actual());
     }
 
     // ==================================================================
@@ -672,6 +875,10 @@ public class PagoServiceImpl implements PagoService {
                 + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
+    private String generarCodigoCaja(Integer pedidoId) {
+        return "CAJA-" + pedidoId + "-" + System.currentTimeMillis();
+    }
+
     private String hash(String valor) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -681,7 +888,7 @@ public class PagoServiceImpl implements PagoService {
         }
     }
 
-    private java.util.List<PagoEvento> eventos(Integer pagoId) {
+    private List<PagoEvento> eventos(Integer pagoId) {
         return eventoRepository.findByPagoIdOrderByCreadoEnAsc(pagoId);
     }
 
@@ -698,22 +905,30 @@ public class PagoServiceImpl implements PagoService {
 
     private void requireRolAdminOCajero() {
         String rol = SecurityUtils.getRol();
-        if (!"ADMIN".equalsIgnoreCase(rol) && !ROL_CAJERO.equalsIgnoreCase(rol)) {
+        if (!ROL_ADMIN.equalsIgnoreCase(rol) && !ROL_CAJERO.equalsIgnoreCase(rol)) {
             throw new BusinessException("Solo un administrador o cajero puede conciliar pagos.",
                     HttpStatus.FORBIDDEN, "SIN_PERMISOS");
         }
     }
 
+    /** S4: el CAJERO solo cobra en tienda; las transferencias las concilia ADMIN. */
+    private void requireCajeroSoloCaja(Pago pago) {
+        if (ROL_CAJERO.equalsIgnoreCase(SecurityUtils.getRol())
+                && !ModalidadPago.PAGO_EN_TIENDA.equalsIgnoreCase(pago.getMetodoPago())) {
+            throw new BusinessException("El cajero solo puede confirmar cobros en tienda.",
+                    HttpStatus.FORBIDDEN, "SIN_PERMISOS");
+        }
+    }
+
     /**
-     * En aprobación/rechazo el pedido puede ser de otro cliente, pero un
-     * CAJERO solo debe conciliar pagos EN_VERIFICACION y nunca completar uno
-     * sin evidencia. El ADMIN ya pasó el control de rol.
+     * N7: control del cajero sobre el estado del PAGO (no del pedido). Un
+     * cajero nunca debe volver a aprobar un pago ya COMPLETADO.
      */
-    private void requirePropietarioPago(Pedido pedido) {
+    private void requirePropietarioPago(Pedido pedido, Pago pago) {
         if (!ROL_CAJERO.equalsIgnoreCase(SecurityUtils.getRol())) {
             return;
         }
-        if (EstadoPago.COMPLETADO.equalsIgnoreCase(pedido.getEstadoPedido())) {
+        if (EstadoPago.COMPLETADO.equalsIgnoreCase(pago.getEstadoPago())) {
             throw new BusinessException("El pago ya está completado.",
                     HttpStatus.CONFLICT, "PAGO_COMPLETADO");
         }

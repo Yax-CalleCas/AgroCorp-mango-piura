@@ -54,6 +54,10 @@ public class SecurityConfig {
                         // --- Públicos ---
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
 
+                        // S5: las calificaciones propias exigen sesión y deben ir ANTES del
+                        // comodín público GET /api/calificaciones/**.
+                        .requestMatchers("/api/calificaciones/mias").authenticated()
+
                         // Catálogo de consulta abierto para visitantes
                         .requestMatchers(HttpMethod.GET,
                                 "/api/productos/**",
@@ -61,6 +65,9 @@ public class SecurityConfig {
                                 "/api/plagas/**",
                                 "/api/etapas/**",
                                 "/api/calificaciones/**").permitAll()
+
+                        // S1/C4: disponibilidad pública de métodos de pago (QR vs caja)
+                        .requestMatchers(HttpMethod.GET, "/api/pagos/metodos").permitAll()
 
                         // Escrituras del catálogo agronómico
                         .requestMatchers(HttpMethod.POST, "/api/variedades/**", "/api/plagas/**", "/api/etapas/**")

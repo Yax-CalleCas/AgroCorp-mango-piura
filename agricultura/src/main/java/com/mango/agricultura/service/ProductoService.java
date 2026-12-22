@@ -12,7 +12,8 @@ import java.util.List;
 public interface ProductoService {
 
     List<ProductoQuimicoDto> listar(String nombre, String tipo, String categoria, Integer plagaId,
-                                    Integer etapaId, String faseFisiologica, boolean soloConStock);
+                                    Integer etapaId, String faseFisiologica, String tipoAplicacion,
+                                    boolean soloConStock);
 
     ProductoQuimicoDto obtenerPorId(Integer id);
 

@@ -59,12 +59,19 @@ services:
         generateValue: true
       - key: PAYMENT_WEBHOOK_SECRET
         generateValue: true
+      # Datos REALES del comercio para el QR (C5/C4): no se fijan valores de
+      # ejemplo ni CCI en ceros. Si quedan vacíos o inválidos, el pago por
+      # transferencia QR queda deshabilitado y solo se ofrece PAGO_EN_TIENDA.
       - key: PAYMENT_MERCHANT_CCI
-        value: "00000000000000000000"
+        sync: false
       - key: PAYMENT_MERCHANT_NAME
-        value: AgroCorp Mango SAC
+        sync: false
       - key: PAYMENT_MERCHANT_ACCOUNT
-        value: 000-0000000000
+        sync: false
+
+      # C3: fechas y expiraciones en hora de Perú, no en UTC del servidor.
+      - key: TZ
+        value: America/Lima
 
       # Datos demo iniciales (catálogo y cuentas): DESACTIVADO en producción.
       # Con false no se crean usuarios demo ni se re-siembra nada al reiniciar.

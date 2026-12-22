@@ -41,6 +41,13 @@ public class PedidoMapper {
                 .detalles(mapDetalles(pedido.getDetalles()))
                 .modalidadPago(pedido.getModalidadPago())
                 .expiraEn(pedido.getExpiraEn())
+                .modoEntrega(pedido.getModoEntrega())
+                .direccionEntrega(pedido.getDireccionEntrega())
+                .costoEnvio(pedido.getCostoEnvio())
+                .tipoComprobante(pedido.getTipoComprobante())
+                .documentoReceptor(pedido.getDocumentoReceptor())
+                .razonSocial(pedido.getRazonSocial())
+                .canceladoEn(pedido.getCanceladoEn())
                 .pago(pagoActivo(pedido))
                 .build();
     }

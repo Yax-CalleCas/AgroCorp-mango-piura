@@ -1,10 +1,20 @@
-# Perfil de desarrollo: valores locales cómodos, mismos secretos por defecto
-# que application.yaml. NUNCA usar este perfil en producción.
+# Perfil de desarrollo: valores locales cómodos SOLO para desarrollo.
+# Nunca usar este perfil en producción (ConfiguracionObligatoria rechaza
+# estos secretos si aparecen con el perfil prod activo).
 spring:
   jpa:
     show-sql: false
   flyway:
     clean-disabled: true
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/agricultura?sslmode=disable}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:p12345}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
 
 logging:
   level:
@@ -14,3 +24,13 @@ logging:
 app:
   seed:
     enabled: true
+  jwt:
+    secret: ${JWT_SECRET:dev-solo-desarrollo-jwt-secret-agrocorp-2026}
+  pago:
+    qr:
+      secret: ${PAYMENT_QR_SECRET:dev-solo-desarrollo-qr-secret-agrocorp-2026}
+      merchant-name: ${PAYMENT_MERCHANT_NAME:AgroCorp Mango SAC}
+      merchant-account: ${PAYMENT_MERCHANT_ACCOUNT:200-1234567890}
+      merchant-cci: ${PAYMENT_MERCHANT_CCI:00212345678901234567}
+    webhook:
+      secret: ${PAYMENT_WEBHOOK_SECRET:dev-solo-desarrollo-webhook-secret-agrocorp-2026}

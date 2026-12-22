@@ -15,6 +15,12 @@ public final class MotivoRechazo {
     public static final String MONEDA_INVALIDA = "MONEDA_INVALIDA";
     public static final String REFERENCIA_INVALIDA = "REFERENCIA_INVALIDA";
 
+    /** N5: el pago no está en un estado que admita aprobación. */
+    public static final String ESTADO_PAGO_INVALIDO = "ESTADO_PAGO_INVALIDO";
+
+    /** N6: el pedido se canceló con un pago pendiente o en verificación. */
+    public static final String PEDIDO_CANCELADO = "PEDIDO_CANCELADO";
+
     private MotivoRechazo() {
     }
 }

@@ -3,6 +3,7 @@ package com.mango.agricultura.dto;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,6 +25,25 @@ public class PedidoRequestDto {
 
     @NotEmpty(message = "El pedido debe contener al menos un producto químico")
     private List<ItemPedidoRequestDto> items;
+
+    // --- N10: datos de entrega y comprobante ---
+
+    /** RECOJO (en tienda) o ENVIO (a domicilio). Obligatorio. */
+    private String modoEntrega;
+
+    /** Dirección de entrega; obligatoria cuando modoEntrega = ENVIO. */
+    @Size(max = 255, message = "La dirección no puede superar 255 caracteres")
+    private String direccionEntrega;
+
+    /** BOLETA (DNI) o FACTURA (RUC). Obligatorio. */
+    private String tipoComprobante;
+
+    /** DNI de 8 dígitos (BOLETA) o RUC de 11 dígitos (FACTURA). */
+    private String documentoReceptor;
+
+    /** Razón social del receptor; obligatoria para FACTURA. */
+    @Size(max = 200, message = "La razón social no puede superar 200 caracteres")
+    private String razonSocial;
 
     @Data
     @NoArgsConstructor

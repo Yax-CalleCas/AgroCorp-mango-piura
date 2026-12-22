@@ -119,18 +119,34 @@ class PagoCriticoIntegrationTest extends AbstractIntegrationTest {
         pool.submit(intento);
         pool.submit(intento);
 
-        // Un tercer hilo aprueba exactamente el mismo abono (simula conciliación).
         // Se espera a que las confirmaciones terminen para evitar interbloqueos.
         inicio.countDown();
         pool.shutdown();
         pool.awaitTermination(40, TimeUnit.SECONDS);
 
-        // Autenticar como ADMIN para aprobar.
+        // Si las dos confirmaciones concurrentes no dejaron el pago en
+        // EN_VERIFICACION (una falló por conflicto), el cliente declara una vez más.
+        autenticar(cliente, "CLIENTE");
+        var pago = pagoRepository.findActivoPorPedido(pedido.getId()).orElseThrow();
+        if (EstadoPago.PENDIENTE.equals(pago.getEstadoPago())) {
+            try {
+                pagoService.confirmarDeclaracion(pedido.getId(),
+                        PagoConfirmarRequestDto.builder()
+                                .codigoOperacion("OP-CONCURRENTE-1")
+                                .montoDeclarado(monto)
+                                .referenciaQr(referencia)
+                                .build());
+            } catch (Exception ignored) {
+                // Se evaluará el estado resultante abajo.
+            }
+        }
+
+        // Autenticar como ADMIN para aprobar (N5: exige EN_VERIFICACION).
         Usuario admin = crearAdmin();
         autenticar(admin, "ADMIN");
 
-        var pago = pagoRepository.findActivoPorPedido(pedido.getId()).orElseThrow();
-        if (!EstadoPago.COMPLETADO.equals(pago.getEstadoPago())) {
+        pago = pagoRepository.findActivoPorPedido(pedido.getId()).orElseThrow();
+        if (EstadoPago.EN_VERIFICACION.equals(pago.getEstadoPago())) {
             pagoService.aprobar(pago.getId(), AprobarPagoRequestDto.builder()
                     .codigoOperacion("OP-CONCURRENTE-1")
                     .montoRecibido(monto)
@@ -157,6 +173,14 @@ class PagoCriticoIntegrationTest extends AbstractIntegrationTest {
 
         var intencion = pagoService.crearIntencion(pedido.getId(),
                 PagoIntencionRequestDto.builder().modalidadPago("TRANSFERENCIA_QR").build());
+
+        // N5: el cliente debe declarar la transferencia antes de que el admin apruebe.
+        pagoService.confirmarDeclaracion(pedido.getId(),
+                PagoConfirmarRequestDto.builder()
+                        .codigoOperacion("OP-REFUND")
+                        .montoDeclarado(pedido.getTotal())
+                        .referenciaQr(intencion.getQr().getReferencia())
+                        .build());
 
         Usuario admin = crearAdmin();
         autenticar(admin, "ADMIN");
@@ -270,6 +294,9 @@ class PagoCriticoIntegrationTest extends AbstractIntegrationTest {
 
     private com.mango.agricultura.dto.PedidoDto pedido(Integer productoId, int cantidad) {
         return pedidoService.registrar(PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
                 .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(productoId, cantidad)))
                 .build());
     }

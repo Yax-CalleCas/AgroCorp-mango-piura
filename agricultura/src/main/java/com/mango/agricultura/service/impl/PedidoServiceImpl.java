@@ -21,18 +21,23 @@ import com.mango.agricultura.service.PedidoService;
 import com.mango.agricultura.service.StockService;
 import com.mango.agricultura.service.messaging.EventoEnvelope;
 import com.mango.agricultura.service.messaging.OutboxService;
+import com.mango.agricultura.service.payment.ContextoPeticion;
 import com.mango.agricultura.service.payment.PagoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -41,10 +46,15 @@ import java.util.Set;
  *
  * Reglas:
  *  - El cliente siempre sale del JWT; solo ADMIN puede indicar otro cliente.
- *  - El stock se bloquea con PESSIMISTIC_WRITE y se descuenta en unidad base.
- *  - subtotal = Σ(precio × cantidad), IGV = subtotal × tasa, total = subtotal + IGV.
- *  - Al cancelar se devuelve el stock UNA sola vez y se reembolsa el pago
- *    COMPLETADO (BR-P17).
+ *  - N9: máximo de pedidos PENDIENTES por cliente; la reserva por QR es corta.
+ *  - N10: modo de entrega, dirección, costo de envío y comprobante (boleta o
+ *    factura) se validan en el servidor.
+ *  - N11: líneas repetidas se fusionan y los productos se bloquean en orden
+ *    ascendente de id para evitar interbloqueos.
+ *  - subtotal = Σ(precio × cantidad), IGV = subtotal × tasa,
+ *    total = subtotal + IGV + costoEnvio.
+ *  - Al cancelar se devuelve el stock UNA sola vez y se reembolsa/regulariza
+ *    el pago activo (BR-P17, N6).
  *  - Un pedido solo pasa a PAGADO si tiene un pago COMPLETADO (BR-P11).
  *  - Un pedido con pago RECHAZADO no puede avanzar de estado (BR-P24).
  */
@@ -78,8 +88,31 @@ public class PedidoServiceImpl implements PedidoService {
     public PedidoDto registrar(PedidoRequestDto request) {
         Usuario cliente = resolverCliente(request.getClienteId());
 
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new BusinessException("El pedido debe contener al menos un producto químico",
+                    HttpStatus.BAD_REQUEST, "PEDIDO_VACIO");
+        }
+
+        // N9: tope de pedidos PENDIENTES por cliente.
+        long pendientes = pedidoRepository.countByClienteIdAndEstadoPedidoIgnoreCase(
+                cliente.getId(), "PENDIENTE");
+        if (pendientes >= pedidoProperties.getMaxPendientesPorCliente()) {
+            throw new BusinessException(
+                    "Alcanzaste el máximo de " + pedidoProperties.getMaxPendientesPorCliente()
+                            + " pedidos pendientes. Paga o cancela uno antes de crear otro.",
+                    HttpStatus.CONFLICT, "LIMITE_PEDIDOS_PENDIENTES");
+        }
+
+        // N10: validar datos de entrega y comprobante antes de tocar stock.
+        DatosEntrega datos = validarEntregaYComprobante(request);
+
+        // N11: fusionar líneas repetidas (mismo producto + presentación) y
+        // ordenar por productoId para bloquear filas siempre en el mismo orden.
+        List<PedidoRequestDto.ItemPedidoRequestDto> items = fusionarYOrdenar(request.getItems());
+
         List<DetallePedido> detalles = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
+        LocalDateTime ahora = LocalDateTime.now();
 
         Pedido pedido = Pedido.builder()
                 .cliente(cliente)
@@ -88,16 +121,17 @@ public class PedidoServiceImpl implements PedidoService {
                 .igv(BigDecimal.ZERO)
                 .total(BigDecimal.ZERO)
                 .detalles(detalles)
-                .expiraEn(LocalDateTime.now().plusHours(pedidoProperties.getExpiracionHoras()))
+                .expiraEn(ahora.plusHours(pedidoProperties.getExpiracionHoras()))
+                .modoEntrega(datos.modoEntrega())
+                .direccionEntrega(datos.direccionEntrega())
+                .costoEnvio(datos.costoEnvio())
+                .tipoComprobante(datos.tipoComprobante())
+                .documentoReceptor(datos.documentoReceptor())
+                .razonSocial(datos.razonSocial())
                 .stockDevuelto(false)
                 .build();
 
-        for (PedidoRequestDto.ItemPedidoRequestDto item : request.getItems()) {
-            if (item.getCantidad() == null || item.getCantidad() <= 0) {
-                throw new BusinessException("La cantidad debe ser mayor a cero",
-                        HttpStatus.BAD_REQUEST, "CANTIDAD_INVALIDA");
-            }
-
+        for (PedidoRequestDto.ItemPedidoRequestDto item : items) {
             ProductoQuimico producto = productoRepository.findById(item.getProductoId())
                     .orElseThrow(() -> new ResourceNotFoundException("Producto químico",
                             item.getProductoId()));
@@ -134,11 +168,13 @@ public class PedidoServiceImpl implements PedidoService {
             subtotal = subtotal.add(lineaSubtotal);
         }
 
-        BigDecimal igv = subtotal.multiply(pedidoProperties.getIgv())
+        BigDecimal subtotalFinal = subtotal.setScale(ESCALA, RoundingMode.HALF_UP);
+        BigDecimal igv = subtotalFinal.multiply(pedidoProperties.getIgv())
                 .setScale(ESCALA, RoundingMode.HALF_UP);
-        BigDecimal total = subtotal.add(igv).setScale(ESCALA, RoundingMode.HALF_UP);
+        BigDecimal total = subtotalFinal.add(igv).add(datos.costoEnvio())
+                .setScale(ESCALA, RoundingMode.HALF_UP);
 
-        pedido.setSubtotal(subtotal.setScale(ESCALA, RoundingMode.HALF_UP));
+        pedido.setSubtotal(subtotalFinal);
         pedido.setIgv(igv);
         pedido.setTotal(total);
 
@@ -167,8 +203,9 @@ public class PedidoServiceImpl implements PedidoService {
 
     /**
      * Cambia el estado del pedido.
-     * Un CLIENTE solo puede cancelar su propio pedido en estado PENDIENTE;
-     * cualquier otra transición es exclusiva de ADMIN.
+     * Un CLIENTE solo puede cancelar su propio pedido en estado PENDIENTE
+     * (y no si tiene una transferencia en verificación, N6); cualquier otra
+     * transición es exclusiva de ADMIN.
      */
     @Override
     @Transactional
@@ -177,8 +214,8 @@ public class PedidoServiceImpl implements PedidoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido", id));
         validarPropietario(pedido);
 
-        String estadoNormalizado = nuevoEstado == null ? "" : nuevoEstado.trim().toUpperCase();
-        String actual = pedido.getEstadoPedido().toUpperCase();
+        String estadoNormalizado = nuevoEstado == null ? "" : nuevoEstado.trim().toUpperCase(Locale.ROOT);
+        String actual = pedido.getEstadoPedido().toUpperCase(Locale.ROOT);
 
         if (!TRANSICIONES.getOrDefault(actual, Set.of()).contains(estadoNormalizado)) {
             throw new BusinessException("Transición de estado no permitida: " + actual
@@ -194,6 +231,17 @@ public class PedidoServiceImpl implements PedidoService {
                     HttpStatus.FORBIDDEN, "SIN_PERMISOS");
         }
 
+        // N6: el cliente no puede cancelar mientras su transferencia espera
+        // revisión humana. Un ADMIN sí puede, y el pago queda registrado como
+        // rechazado para devolución (ver reembolsarPorCancelacion).
+        if (cancelacionPropia && "CANCELADO".equals(estadoNormalizado)
+                && pagoService.tienePagoEnVerificacion(pedido.getId())) {
+            throw new BusinessException(
+                    "No puedes cancelar el pedido: tienes una transferencia en verificación. "
+                            + "Espera la revisión del pago o contacta con soporte.",
+                    HttpStatus.CONFLICT, "PAGO_EN_VERIFICACION");
+        }
+
         // BR-P11: PAGADO solo con un pago COMPLETADO.
         if ("PAGADO".equals(estadoNormalizado)) {
             validarPagoCompletado(pedido);
@@ -205,14 +253,48 @@ public class PedidoServiceImpl implements PedidoService {
         }
 
         if ("CANCELADO".equals(estadoNormalizado)) {
-            devolverStockUnaVez(pedido);
-            pagoService.reembolsarPorCancelacion(pedido, contexto());
-            pedido.setCanceladoEn(LocalDateTime.now());
-            publicarCancelacion(pedido);
+            cancelarPedido(pedido, contexto());
         }
 
         pedido.setEstadoPedido(estadoNormalizado);
         return pedidoMapper.toDto(pedidoRepository.save(pedido));
+    }
+
+    /**
+     * N1: cancelación por sistema (job de expiración). Sin control de
+     * propietario y en su propia transacción para que un fallo aislado no
+     * marque como rollback-only el lote completo.
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public PedidoDto cancelarPorSistema(Integer id) {
+        Pedido pedido = pedidoRepository.findByIdForUpdate(id).orElse(null);
+        if (pedido == null || !"PENDIENTE".equalsIgnoreCase(pedido.getEstadoPedido())) {
+            return null;
+        }
+        if (pedido.isStockDevuelto()) {
+            return null;
+        }
+        LocalDateTime ahora = LocalDateTime.now();
+        if (pedido.getExpiraEn() == null || pedido.getExpiraEn().isAfter(ahora)) {
+            return null;
+        }
+        // N2: nunca cancelar automáticamente un pedido con transferencia en
+        // verificación (el cliente ya pagó y espera conciliación humana).
+        if (pagoService.tienePagoEnVerificacion(id)) {
+            return null;
+        }
+
+        cancelarPedido(pedido, ContextoPeticion.sistema());
+        pedido.setEstadoPedido("CANCELADO");
+        return pedidoMapper.toDto(pedidoRepository.save(pedido));
+    }
+
+    private void cancelarPedido(Pedido pedido, ContextoPeticion contexto) {
+        devolverStockUnaVez(pedido);
+        pagoService.reembolsarPorCancelacion(pedido, contexto);
+        pedido.setCanceladoEn(LocalDateTime.now());
+        publicarCancelacion(pedido);
     }
 
     // ------------------------------------------------------------------
@@ -237,6 +319,117 @@ public class PedidoServiceImpl implements PedidoService {
     // Reglas internas
     // ------------------------------------------------------------------
 
+    /** N10: valida modo de entrega, dirección y comprobante. */
+    private DatosEntrega validarEntregaYComprobante(PedidoRequestDto request) {
+        String modo = request.getModoEntrega() == null ? ""
+                : request.getModoEntrega().trim().toUpperCase(Locale.ROOT);
+        if (!"RECOJO".equals(modo) && !"ENVIO".equals(modo)) {
+            throw new BusinessException(
+                    "El modo de entrega es obligatorio: RECOJO o ENVIO.",
+                    HttpStatus.BAD_REQUEST, "DATOS_ENTREGA_INVALIDOS");
+        }
+
+        String direccion = null;
+        BigDecimal costoEnvio = BigDecimal.ZERO.setScale(ESCALA, RoundingMode.HALF_UP);
+        if ("ENVIO".equals(modo)) {
+            if (!StringUtils.hasText(request.getDireccionEntrega())) {
+                throw new BusinessException(
+                        "La dirección de entrega es obligatoria cuando el modo es ENVIO.",
+                        HttpStatus.BAD_REQUEST, "DATOS_ENTREGA_INVALIDOS");
+            }
+            direccion = request.getDireccionEntrega().trim();
+            if (direccion.length() > 255) {
+                throw new BusinessException("La dirección de entrega no puede superar 255 caracteres.",
+                        HttpStatus.BAD_REQUEST, "DATOS_ENTREGA_INVALIDOS");
+            }
+            BigDecimal configurado = pedidoProperties.getCostoEnvio() != null
+                    ? pedidoProperties.getCostoEnvio() : BigDecimal.ZERO;
+            costoEnvio = configurado.max(BigDecimal.ZERO).setScale(ESCALA, RoundingMode.HALF_UP);
+        }
+
+        String tipo = request.getTipoComprobante() == null ? ""
+                : request.getTipoComprobante().trim().toUpperCase(Locale.ROOT);
+        String documento = request.getDocumentoReceptor() == null
+                ? "" : request.getDocumentoReceptor().trim();
+        String razonSocial = null;
+
+        if ("BOLETA".equals(tipo)) {
+            if (!documento.matches("\\d{8}")) {
+                throw new BusinessException(
+                        "La boleta requiere un DNI de 8 dígitos en documentoReceptor.",
+                        HttpStatus.BAD_REQUEST, "COMPROBANTE_INVALIDO");
+            }
+        } else if ("FACTURA".equals(tipo)) {
+            if (!documento.matches("\\d{11}")) {
+                throw new BusinessException(
+                        "La factura requiere un RUC de 11 dígitos en documentoReceptor.",
+                        HttpStatus.BAD_REQUEST, "COMPROBANTE_INVALIDO");
+            }
+            if (!StringUtils.hasText(request.getRazonSocial())) {
+                throw new BusinessException(
+                        "La factura requiere la razón social del receptor.",
+                        HttpStatus.BAD_REQUEST, "COMPROBANTE_INVALIDO");
+            }
+            razonSocial = request.getRazonSocial().trim();
+            if (razonSocial.length() > 200) {
+                throw new BusinessException(
+                        "La razón social no puede superar 200 caracteres.",
+                        HttpStatus.BAD_REQUEST, "COMPROBANTE_INVALIDO");
+            }
+        } else {
+            throw new BusinessException(
+                    "El tipo de comprobante es obligatorio: BOLETA o FACTURA.",
+                    HttpStatus.BAD_REQUEST, "COMPROBANTE_INVALIDO");
+        }
+
+        return new DatosEntrega(modo, direccion, costoEnvio, tipo, documento, razonSocial);
+    }
+
+    /**
+     * N11: fusiona líneas con el mismo (productoId, presentacionId) sumando
+     * cantidades y ordena por productoId para un orden de bloqueo estable.
+     */
+    private List<PedidoRequestDto.ItemPedidoRequestDto> fusionarYOrdenar(
+            List<PedidoRequestDto.ItemPedidoRequestDto> items) {
+
+        Map<String, PedidoRequestDto.ItemPedidoRequestDto> fusionados = new LinkedHashMap<>();
+        for (PedidoRequestDto.ItemPedidoRequestDto item : items) {
+            if (item == null || item.getProductoId() == null) {
+                throw new BusinessException("Cada línea debe indicar el producto.",
+                        HttpStatus.BAD_REQUEST, "ITEM_INVALIDO");
+            }
+            if (item.getCantidad() == null || item.getCantidad() <= 0) {
+                throw new BusinessException("La cantidad debe ser mayor a cero",
+                        HttpStatus.BAD_REQUEST, "CANTIDAD_INVALIDA");
+            }
+            String clave = item.getProductoId() + ":"
+                    + (item.getPresentacionId() == null ? "-" : item.getPresentacionId());
+            fusionados.merge(clave,
+                    new PedidoRequestDto.ItemPedidoRequestDto(item.getProductoId(),
+                            item.getCantidad(), item.getPresentacionId()),
+                    (a, b) -> new PedidoRequestDto.ItemPedidoRequestDto(
+                            a.getProductoId(),
+                            Math.addExact(a.getCantidad(), b.getCantidad()),
+                            a.getPresentacionId()));
+        }
+
+        List<PedidoRequestDto.ItemPedidoRequestDto> resultado = new ArrayList<>(fusionados.values());
+        resultado.sort(Comparator
+                .comparing(PedidoRequestDto.ItemPedidoRequestDto::getProductoId)
+                .thenComparing(i -> i.getPresentacionId() == null
+                        ? Integer.MIN_VALUE : i.getPresentacionId()));
+        return resultado;
+    }
+
+    private record DatosEntrega(
+            String modoEntrega,
+            String direccionEntrega,
+            BigDecimal costoEnvio,
+            String tipoComprobante,
+            String documentoReceptor,
+            String razonSocial) {
+    }
+
     /** Valida que la presentación elegida pertenezca al producto y esté activa. */
     private ProductoPresentacion resolverPresentacion(ProductoQuimico producto,
                                                       Integer presentacionId) {
@@ -258,7 +451,8 @@ public class PedidoServiceImpl implements PedidoService {
                         HttpStatus.CONFLICT, "PRESENTACION_INVALIDA"));
     }
 
-    /** BR-P20 / BR-P17: devolución idempotente con la fila del pedido bloqueada. */    private void devolverStockUnaVez(Pedido pedido) {
+    /** BR-P20 / BR-P17: devolución idempotente con la fila del pedido bloqueada. */
+    private void devolverStockUnaVez(Pedido pedido) {
         if (pedido.isStockDevuelto()) {
             return; // ya devuelto: segunda cancelación no duplica inventario
         }
@@ -343,10 +537,10 @@ public class PedidoServiceImpl implements PedidoService {
     }
 
     /** Contexto de auditoría del usuario autenticado. */
-    public static com.mango.agricultura.service.payment.ContextoPeticion contexto() {
+    public static ContextoPeticion contexto() {
         com.mango.agricultura.security.UsuarioPrincipal principal =
                 SecurityUtils.getUsuarioActual();
-        return new com.mango.agricultura.service.payment.ContextoPeticion(
+        return new ContextoPeticion(
                 principal != null ? principal.getId() : null,
                 principal != null ? principal.getRol() : "SISTEMA",
                 null, null);

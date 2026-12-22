@@ -31,6 +31,7 @@ public interface ProductoQuimicoRepository extends JpaRepository<ProductoQuimico
               AND (:plagaId IS NULL OR pl.id = :plagaId)
               AND (:etapaId IS NULL OR et.id = :etapaId)
               AND (:fase IS NULL OR UPPER(p.etapaFisiologicaIdeal) = :fase)
+              AND (:tipoAplicacion IS NULL OR UPPER(p.tipoAplicacion) = :tipoAplicacion)
               AND (:soloConStock = FALSE OR p.stock > 0)
             ORDER BY p.nombre
             """)
@@ -40,6 +41,7 @@ public interface ProductoQuimicoRepository extends JpaRepository<ProductoQuimico
                                            @Param("plagaId") Integer plagaId,
                                            @Param("etapaId") Integer etapaId,
                                            @Param("fase") String fase,
+                                           @Param("tipoAplicacion") String tipoAplicacion,
                                            @Param("soloConStock") boolean soloConStock);
 
     /** Productos activos que combaten una plaga concreta (usado por el chatbot). */

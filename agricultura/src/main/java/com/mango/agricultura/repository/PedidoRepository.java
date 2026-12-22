@@ -101,19 +101,28 @@ public interface PedidoRepository extends JpaRepository<Pedido, Integer> {
     List<Object[]> contarPorEstado();
 
     /**
-     * BR-P21: pedidos impagos vencidos. Se bloquean con PESSIMISTIC_WRITE para
-     * que el job no duplique la cancelación en un cluster.
+     * N1/N2: IDs de pedidos impagos vencidos que el job puede cancelar.
+     * Se excluyen los pedidos con un pago EN_VERIFICACION (el cliente ya
+     * declaró la transferencia y espera revisión humana). La consulta no
+     * bloquea filas: cada pedido se procesa después en su propia transacción
+     * con {@code PedidoService.cancelarPorSistema(id)}.
      */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-            SELECT p FROM Pedido p
+            SELECT p.id FROM Pedido p
             WHERE UPPER(p.estadoPedido) = 'PENDIENTE'
               AND p.expiraEn IS NOT NULL
               AND p.expiraEn < :ahora
               AND p.stockDevuelto = false
+              AND NOT EXISTS (
+                  SELECT 1 FROM Pago pg
+                  WHERE pg.pedido = p
+                    AND UPPER(pg.estadoPago) = 'EN_VERIFICACION'
+              )
             ORDER BY p.expiraEn
             """)
-    List<Pedido> findImpagosVencidosParaCancelar(@Param("ahora") LocalDateTime ahora);
+    List<Integer> findIdsImpagosVencidosParaCancelar(@Param("ahora") LocalDateTime ahora);
+
+    long countByClienteIdAndEstadoPedidoIgnoreCase(Integer clienteId, String estadoPedido);
 
     /** Pedidos pagados/en curso que pueden cancelarse con reembolso. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

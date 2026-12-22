@@ -18,6 +18,14 @@ public interface PagoRepository extends JpaRepository<Pago, Integer> {
     /** Historial completo de intentos del pedido, del más reciente al más antiguo. */
     List<Pago> findByPedidoIdOrderByIdDesc(Integer pedidoId);
 
+    /** N6/N2: true si el pedido tiene un pago esperando revisión humana. */
+    default boolean tienePagoEnVerificacion(Integer pedidoId) {
+        return findActivoPorPedido(pedidoId)
+                .map(p -> com.mango.agricultura.model.EstadoPago.EN_VERIFICACION
+                        .equalsIgnoreCase(p.getEstadoPago()))
+                .orElse(false);
+    }
+
     /**
      * BR-P05: el pago activo (PENDIENTE / EN_VERIFICACION / COMPLETADO).
      * El índice único parcial de base de datos garantiza que haya como máximo uno.
@@ -57,16 +65,35 @@ public interface PagoRepository extends JpaRepository<Pago, Integer> {
     Optional<Pago> findActivoPorPedidoForUpdate(@Param("pedidoId") Integer pedidoId);
 
     /**
-     * BR-P07 / job: pagos activos cuyo QR venció.
+     * N2/N3: solo expiran pagos PENDIENTE de TRANSFERENCIA_QR cuyo QR venció.
+     * Un pago EN_VERIFICACION (el cliente ya declaró la transferencia) queda en
+     * la cola de conciliación hasta que un humano lo apruebe o rechace; un pago
+     * de caja (PAGO_EN_TIENDA) no expira por QR: su vigencia es la del pedido.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT p FROM Pago p
-            WHERE UPPER(p.estadoPago) IN ('PENDIENTE', 'EN_VERIFICACION')
+            WHERE UPPER(p.estadoPago) = 'PENDIENTE'
+              AND UPPER(p.metodoPago) = 'TRANSFERENCIA_QR'
               AND p.qrExpiraEn < :ahora
             ORDER BY p.qrExpiraEn
             """)
     List<Pago> findVencidosParaExpirar(@Param("ahora") LocalDateTime ahora);
+
+    /**
+     * S4/F1: cola de caja para ADMIN/CAJERO. Pagos PENDIENTE de tienda de
+     * pedidos PENDIENTE (los que el cajero puede cobrar).
+     */
+    @Query("""
+            SELECT p FROM Pago p
+            JOIN FETCH p.pedido pe
+            JOIN FETCH pe.cliente
+            WHERE UPPER(p.estadoPago) = 'PENDIENTE'
+              AND UPPER(p.metodoPago) = 'PAGO_EN_TIENDA'
+              AND UPPER(pe.estadoPedido) = 'PENDIENTE'
+            ORDER BY p.fechaPago ASC, p.id ASC
+            """)
+    List<Pago> findPendientesCaja();
 
     /** Cola de conciliación del panel admin. */
     @Query("""

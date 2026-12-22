@@ -37,6 +37,8 @@ import java.util.Map;
 @RequestMapping("/api/pagos")
 @RequiredArgsConstructor
 @Slf4j
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+        name = "app.pago.verificacion.proveedor", havingValue = "BANK_WEBHOOK")
 public class WebhookController {
 
     private final PagoService pagoService;

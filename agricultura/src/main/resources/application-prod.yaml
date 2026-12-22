@@ -11,9 +11,9 @@ spring:
   # Render entrega host/puerto/base/usuario/clave por separado.
   # Si defines SPRING_DATASOURCE_URL, esa variable tiene prioridad.
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:agricultura}?sslmode=${DB_SSLMODE:require}&channelBinding=${DB_CHANNEL_BINDING:require}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:postgres}
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:agricultura}?sslmode=${DB_SSLMODE:require}&channelBinding=${DB_CHANNEL_BINDING:require}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 5

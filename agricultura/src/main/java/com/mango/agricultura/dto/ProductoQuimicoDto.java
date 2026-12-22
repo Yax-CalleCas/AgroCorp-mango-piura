@@ -40,6 +40,15 @@ public class ProductoQuimicoDto {
     private Boolean activo;
     private String imagenUrl;
 
+    // Bloque 4: ficha técnica y datos regulatorios
+    private String ingredienteActivo;
+    private String registroSenasa;
+    private String categoriaToxica;
+    private Integer periodoCarenciaDias;
+    private String fichaTecnicaUrl;
+    private String hojaSeguridadUrl;
+    private String tipoAplicacion;
+
     /** Presentaciones comerciales con precio y disponibilidad calculada. */
     private List<PresentacionDto> presentaciones;
 

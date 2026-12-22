@@ -8,25 +8,35 @@ app:
     dir: ${APP_IMAGENES_DIR:uploads}
     max-mb: ${APP_IMAGENES_MAX_MB:5}
   jwt:
-    # En producción definir JWT_SECRET (mínimo 32 caracteres).
-    secret: ${JWT_SECRET:cambia-esta-clave-secreta-de-desarrollo-de-32-caracteres}
+    # Obligatorio en todos los entornos (mínimo 32 caracteres). Sin JWT_SECRET
+    # la aplicación no arranca: en desarrollo usar el perfil dev.
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   pedido:
     igv: 0.18
     expiracion-horas: ${PEDIDO_EXPIRACION_HORAS:24}
+    # BR-P07: vigencia de la reserva cuando el pago es por QR.
+    expiracion-qr-horas: ${PEDIDO_EXPIRACION_QR_HORAS:2}
+    # N9: máximo de pedidos PENDIENTES simultáneos por cliente.
+    max-pendientes-por-cliente: ${PEDIDO_MAX_PENDIENTES:3}
+    # N10: costo de envío cuando el modo de entrega es ENVIO.
+    costo-envio: ${PEDIDO_COSTO_ENVIO:15.00}
   pago:
     qr:
-      secret: ${PAYMENT_QR_SECRET:secreto-de-desarrollo-para-qr-de-pagos-2026-agrocorp}
+      # Obligatorio en todos los entornos (mínimo 32 caracteres).
+      secret: ${PAYMENT_QR_SECRET:}
       expiracion-minutos: ${PAYMENT_QR_EXPIRACION_MINUTOS:15}
       builder: ${PAYMENT_QR_BUILDER:HMAC_JSON}
-      # Datos del comercio para el QR estático (banco sin QR dinámico).
-      merchant-name: ${PAYMENT_MERCHANT_NAME:AgroCorp Mango SAC}
-      merchant-account: ${PAYMENT_MERCHANT_ACCOUNT:000-0000000000}
-      merchant-cci: ${PAYMENT_MERCHANT_CCI:00000000000000000000}
+      # Datos reales del comercio para el QR estático. Si la cuenta/CCI no son
+      # válidos, el pago por transferencia QR queda DESHABILITADO (solo caja).
+      merchant-name: ${PAYMENT_MERCHANT_NAME:}
+      merchant-account: ${PAYMENT_MERCHANT_ACCOUNT:}
+      merchant-cci: ${PAYMENT_MERCHANT_CCI:}
     verificacion:
       proveedor: ${PAYMENT_VERIFICATION_PROVIDER:MANUAL}
     webhook:
-      secret: ${PAYMENT_WEBHOOK_SECRET:secreto-webhook-desarrollo-2026-agrocorp}
+      # Obligatorio en todos los entornos (mínimo 32 caracteres).
+      secret: ${PAYMENT_WEBHOOK_SECRET:}
   auth:
     max-intentos: ${AUTH_MAX_INTENTOS:3}
     bloqueo-nivel1-segundos: ${AUTH_BLOQUEO_NIVEL1_SEGUNDOS:60}
@@ -61,16 +71,18 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 
+  # Sin credenciales por defecto: definir variables de entorno o usar el
+  # perfil dev (application-dev.yaml) para el PostgreSQL local.
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/agricultura?sslmode=disable}
-    username: ${SPRING_DATASOURCE_USERNAME:postgres}
-    password: ${SPRING_DATASOURCE_PASSWORD:p12345}
+    url: ${SPRING_DATASOURCE_URL:}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      # Cambiado a update para que Hibernate cree/actualice las tablas automáticamente a partir de tus entidades (@Entity)
-      ddl-auto: update
+      # C1: el esquema lo gestiona Flyway (db/migration). Hibernate solo valida.
+      ddl-auto: validate
     open-in-view: false
     show-sql: false
     properties:
@@ -80,15 +92,22 @@ spring:
         jdbc:
           time_zone: America/Lima
 
-  # Flyway desactivado para que no interfiera ni valide esquemas
+  # C1: migraciones versionadas. Sobre una base existente sin historial Flyway
+  # hace baseline en la versión 0 y aplica V1 (idempotente).
   flyway:
-    enabled: false
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
 
+  # RabbitMQ: sin credenciales por defecto en el perfil base. En desarrollo se
+  # configuran en application-dev.yaml; en producción, por variables.
   rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
+    host: ${RABBITMQ_HOST:}
     port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASS:guest}
+    username: ${RABBITMQ_USER:}
+    password: ${RABBITMQ_PASS:}
     virtual-host: ${RABBITMQ_VHOST:/}
     publisher-confirm-type: correlated
     publisher-returns: true

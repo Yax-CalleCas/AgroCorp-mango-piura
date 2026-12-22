@@ -59,16 +59,20 @@ public class ProductoServiceImpl implements ProductoService {
     @Override
     @Transactional(readOnly = true)
     public List<ProductoQuimicoDto> listar(String nombre, String tipo, String categoria, Integer plagaId,
-                                           Integer etapaId, String faseFisiologica, boolean soloConStock) {
+                                           Integer etapaId, String faseFisiologica, String tipoAplicacion,
+                                           boolean soloConStock) {
 
         String patronNombre = StringUtils.hasText(nombre)
                 ? "%" + nombre.trim().toLowerCase() + "%" : null;
         String categoriaFiltro = DominioAgronomico.normalizarCategoria(categoria);
         String tipoFiltro = StringUtils.hasText(tipo) ? tipo.trim().toUpperCase() : null;
         String fase = DominioAgronomico.normalizarFase(faseFisiologica);
+        String aplicacion = StringUtils.hasText(tipoAplicacion)
+                ? tipoAplicacion.trim().toUpperCase(Locale.ROOT) : null;
 
         return productoRepository
-                .buscarConFiltros(patronNombre, categoriaFiltro, tipoFiltro, plagaId, etapaId, fase, soloConStock)
+                .buscarConFiltros(patronNombre, categoriaFiltro, tipoFiltro, plagaId, etapaId, fase,
+                        aplicacion, soloConStock)
                 .stream()
                 .map(productoMapper::toDto)
                 .toList();
@@ -135,6 +139,12 @@ public class ProductoServiceImpl implements ProductoService {
     @Override
     @Transactional
     public ProductoQuimicoDto crear(ProductoRequestDto request) {
+        // S3: solo ADMIN define precio, stock y presentaciones comerciales.
+        if (!esAdmin()) {
+            throw new BusinessException(
+                    "Solo un administrador puede crear insumos con precio y stock.",
+                    HttpStatus.FORBIDDEN, "SIN_PERMISOS");
+        }
         ProductoQuimico producto = ProductoQuimico.builder()
                 .nombre(request.getNombre().trim())
                 .plagas(new ArrayList<>())
@@ -149,8 +159,72 @@ public class ProductoServiceImpl implements ProductoService {
     @Transactional
     public ProductoQuimicoDto actualizar(Integer id, ProductoRequestDto request) {
         ProductoQuimico producto = buscarProducto(id);
+        // S3: AGRONOMO solo edita datos técnicos; no puede alterar precio,
+        // stock ni presentaciones comerciales (precio/factor).
+        if (!esAdmin()) {
+            validarCambiosComercialesPermitidos(producto, request);
+        }
         aplicarDatos(producto, request, false);
         return productoMapper.toDto(productoRepository.save(producto));
+    }
+
+    private boolean esAdmin() {
+        return com.mango.agricultura.security.SecurityUtils.isAdmin();
+    }
+
+    /**
+     * S3: rechaza con 403 si un AGRONOMO intenta modificar precio, stock,
+     * unidades por presentación o la lista de presentaciones comerciales.
+     * Enviar los mismos valores que ya tiene el producto está permitido (el
+     * formulario de edición reenvía el objeto completo).
+     */
+    private void validarCambiosComercialesPermitidos(ProductoQuimico actual,
+                                                      ProductoRequestDto request) {
+        if (mismoDecimal(actual.getPrecio(), request.getPrecio())
+                && mismoDecimal(actual.getStock(), request.getStock())
+                && mismoDecimal(actual.getUnidadesPorPresentacion(),
+                        request.getUnidadesPorPresentacion())
+                && (request.getPresentaciones() == null
+                        || mismasPresentaciones(actual, request.getPresentaciones()))) {
+            return;
+        }
+        throw new BusinessException(
+                "Tu rol AGRONOMO solo puede editar datos técnicos del insumo. "
+                        + "El precio, el stock y las presentaciones comerciales son exclusivos de ADMIN.",
+                HttpStatus.FORBIDDEN, "SIN_PERMISOS");
+    }
+
+    private static boolean mismoDecimal(BigDecimal a, BigDecimal b) {
+        if (a == null || b == null) {
+            return a == null && b == null;
+        }
+        return a.compareTo(b) == 0;
+    }
+
+    private static boolean mismasPresentaciones(ProductoQuimico actual,
+                                                 List<PresentacionRequestDto> solicitadas) {
+        List<String> actuales = new ArrayList<>();
+        if (actual.getPresentaciones() != null) {
+            for (ProductoPresentacion p : actual.getPresentaciones()) {
+                actuales.add(firmaPresentacion(p.getNombre(), p.getFactorBase(), p.getPrecio()));
+            }
+        }
+        List<String> nuevas = new ArrayList<>();
+        for (PresentacionRequestDto item : solicitadas) {
+            if (item == null || !StringUtils.hasText(item.getNombre())
+                    || item.getFactorBase() == null || item.getPrecio() == null) {
+                continue;
+            }
+            nuevas.add(firmaPresentacion(item.getNombre(), item.getFactorBase(), item.getPrecio()));
+        }
+        return actuales.equals(nuevas);
+    }
+
+    private static String firmaPresentacion(String nombre, BigDecimal factor, BigDecimal precio) {
+        String n = nombre == null ? "" : nombre.trim().toLowerCase(Locale.ROOT);
+        String f = factor == null ? "" : factor.stripTrailingZeros().toPlainString();
+        String p = precio == null ? "" : precio.stripTrailingZeros().toPlainString();
+        return n + "|" + f + "|" + p;
     }
 
     /**
@@ -221,8 +295,32 @@ public class ProductoServiceImpl implements ProductoService {
 
         producto.setImagenUrl(request.getImagenUrl());
 
+        // Bloque 4: ficha técnica y datos regulatorios (editables por ADMIN/AGRONOMO).
+        producto.setIngredienteActivo(textoOLimpiar(request.getIngredienteActivo()));
+        producto.setRegistroSenasa(textoOLimpiar(request.getRegistroSenasa()));
+        String toxica = textoOLimpiar(request.getCategoriaToxica());
+        producto.setCategoriaToxica(toxica != null ? toxica.toUpperCase(Locale.ROOT) : null);
+        if (request.getPeriodoCarenciaDias() != null) {
+            if (request.getPeriodoCarenciaDias() < 0 || request.getPeriodoCarenciaDias() > 365) {
+                throw new BusinessException(
+                        "El periodo de carencia debe estar entre 0 y 365 días.",
+                        HttpStatus.BAD_REQUEST, "DATOS_TECNICOS_INVALIDOS");
+            }
+            producto.setPeriodoCarenciaDias(request.getPeriodoCarenciaDias());
+        } else if (esNuevo) {
+            producto.setPeriodoCarenciaDias(null);
+        }
+        producto.setFichaTecnicaUrl(textoOLimpiar(request.getFichaTecnicaUrl()));
+        producto.setHojaSeguridadUrl(textoOLimpiar(request.getHojaSeguridadUrl()));
+        String tipoAplicacion = textoOLimpiar(request.getTipoAplicacion());
+        producto.setTipoAplicacion(tipoAplicacion != null
+                ? tipoAplicacion.toUpperCase(Locale.ROOT) : null);
+
         if (esNuevo) {
             producto.setActivo(true);
+        } else {
+            // En actualización, null = conservar el periodo de carencia existente
+            // (los clientes antiguos no envían el campo).
         }
 
         // Semántica null / [] / [ids] con mutación de la colección gestionada.

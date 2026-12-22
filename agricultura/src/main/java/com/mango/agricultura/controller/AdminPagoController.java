@@ -52,6 +52,40 @@ public class AdminPagoController {
         return ResponseEntity.ok(pagos);
     }
 
+    /**
+     * S4/F1: cola de caja. Pagos PENDIENTE de PAGO_EN_TIENDA de pedidos
+     * PENDIENTE; el CAJERO solo ve esta cola y no las transferencias.
+     */
+    @GetMapping("/caja/pendientes")
+    @PreAuthorize("hasAnyRole('ADMIN','CAJERO')")
+    public ResponseEntity<List<com.mango.agricultura.dto.PagoCajaDto>> pendientesCaja() {
+        List<com.mango.agricultura.dto.PagoCajaDto> cola = pagoRepository.findPendientesCaja().stream()
+                .map(p -> {
+                    var pedido = p.getPedido();
+                    return com.mango.agricultura.dto.PagoCajaDto.builder()
+                            .pagoId(p.getId())
+                            .pedidoId(pedido.getId())
+                            .clienteNombre(pedido.getCliente() != null
+                                    ? pedido.getCliente().getNombre() : null)
+                            .clienteEmail(pedido.getCliente() != null
+                                    ? pedido.getCliente().getEmail() : null)
+                            .estadoPago(p.getEstadoPago())
+                            .metodoPago(p.getMetodoPago())
+                            .total(pedido.getTotal())
+                            .montoEsperado(p.getMontoEsperado())
+                            .fechaPago(p.getFechaPago())
+                            .expiraEn(pedido.getExpiraEn())
+                            .modoEntrega(pedido.getModoEntrega())
+                            .direccionEntrega(pedido.getDireccionEntrega())
+                            .tipoComprobante(pedido.getTipoComprobante())
+                            .documentoReceptor(pedido.getDocumentoReceptor())
+                            .razonSocial(pedido.getRazonSocial())
+                            .build();
+                })
+                .toList();
+        return ResponseEntity.ok(cola);
+    }
+
     @GetMapping("/{pagoId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PagoDto> detalle(@PathVariable Integer pagoId) {

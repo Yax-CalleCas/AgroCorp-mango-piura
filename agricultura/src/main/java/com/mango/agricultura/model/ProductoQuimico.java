@@ -96,6 +96,36 @@ public class ProductoQuimico {
     @Column(name = "imagen_url", length = 500)
     private String imagenUrl;
 
+    // --- Bloque 4: ficha técnica y datos regulatorios agrícolas ---
+
+    /** Ingrediente activo, ej. "Mancozeb 80%". */
+    @Column(name = "ingrediente_activo", length = 150)
+    private String ingredienteActivo;
+
+    /** Registro SENASA del producto; dato oficial, no inventar. */
+    @Column(name = "registro_senasa", length = 60)
+    private String registroSenasa;
+
+    /** Categoría toxica del envase: I, II, III, IV (o la que indique el registro). */
+    @Column(name = "categoria_toxica", length = 20)
+    private String categoriaToxica;
+
+    /** Días mínimos entre la última aplicación y la cosecha (0 = sin carencia). */
+    @Column(name = "periodo_carencia_dias")
+    private Integer periodoCarenciaDias;
+
+    /** URL del PDF de ficha técnica del producto (servida por el backend). */
+    @Column(name = "ficha_tecnica_url", length = 500)
+    private String fichaTecnicaUrl;
+
+    /** URL del PDF de hoja de seguridad del producto. */
+    @Column(name = "hoja_seguridad_url", length = 500)
+    private String hojaSeguridadUrl;
+
+    /** FORLIAR, RADICULAR, SISTEMICO, TRATAMIENTO_SEMILLA, OTRO... */
+    @Column(name = "tipo_aplicacion", length = 40)
+    private String tipoAplicacion;
+
     /** Borrado lógico: los pedidos históricos siguen apuntando al producto. */
     @Column(nullable = false)
     @Builder.Default

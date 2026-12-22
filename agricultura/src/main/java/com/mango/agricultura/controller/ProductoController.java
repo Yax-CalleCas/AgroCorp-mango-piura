@@ -46,10 +46,11 @@ public class ProductoController {
             @RequestParam(required = false) Integer plagaId,
             @RequestParam(required = false) Integer etapaId,
             @RequestParam(required = false) String faseFisiologica,
+            @RequestParam(required = false) String tipoAplicacion,
             @RequestParam(defaultValue = "false") boolean soloConStock) {
 
         return ResponseEntity.ok(productoService.listar(
-                nombre, tipo, categoria, plagaId, etapaId, faseFisiologica, soloConStock));
+                nombre, tipo, categoria, plagaId, etapaId, faseFisiologica, tipoAplicacion, soloConStock));
     }
 
     /** Categorías presentes en la BD; evita opciones inventadas en el frontend. */

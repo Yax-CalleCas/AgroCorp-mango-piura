@@ -51,6 +51,26 @@ class ProductoPresentacionTest {
 
         servicio = new ProductoServiceImpl(productoRepository, plagaRepository,
                 etapaRepository, new ProductoMapper());
+
+        // S3: las operaciones comerciales exigen rol ADMIN en el contexto.
+        autenticar("ADMIN");
+    }
+
+    private void autenticar(String rol) {
+        var u = com.mango.agricultura.model.Usuario.builder()
+                .id(1).nombre("Test").email("t@test.com").password("x").activo(true)
+                .rol(com.mango.agricultura.model.Rol.builder().id(1).nombre(rol).build())
+                .build();
+        var principal = new com.mango.agricultura.security.UsuarioPrincipal(u);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        principal, null,
+                        java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + rol))));
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void limpiarSeguridad() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
     }
 
     @Test

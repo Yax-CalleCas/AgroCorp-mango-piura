@@ -174,4 +174,92 @@ class PagoValidatorTest {
                 .isInstanceOf(PagoRechazadoException.class)
                 .extracting("motivo").isEqualTo(MotivoRechazo.REFERENCIA_INVALIDA);
     }
+
+    // ------------------------------------------------------------------
+    // N5: solo se aprueban pagos EN_VERIFICACION o PENDIENTE de caja
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("N5: aprueba un pago EN_VERIFICACION con monto exacto en PEN")
+    void apruebaPagoEnVerificacion() {
+        pago.setEstadoPago("EN_VERIFICACION");
+
+        assertThatCode(() -> validator.validarAprobacion(pedido, pago,
+                new BigDecimal("236.00"), "OP-OK"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("N5: rechaza aprobar un pago PENDIENTE de transferencia sin comprobante declarado")
+    void rechazaAprobarPendienteQr() {
+        pago.setEstadoPago("PENDIENTE");
+        pago.setMetodoPago("TRANSFERENCIA_QR");
+
+        assertThatThrownBy(() -> validator.validarAprobacion(pedido, pago,
+                new BigDecimal("236.00"), "OP-11"))
+                .isInstanceOf(PagoRechazadoException.class)
+                .extracting("motivo").isEqualTo(MotivoRechazo.ESTADO_PAGO_INVALIDO);
+    }
+
+    @Test
+    @DisplayName("N3/N5: acepta aprobar un pago PENDIENTE de caja mientras el pedido esté vigente")
+    void aceptaAprobarPendienteCajaVigente() {
+        pago.setEstadoPago("PENDIENTE");
+        pago.setMetodoPago("PAGO_EN_TIENDA");
+        pedido.setExpiraEn(LocalDateTime.now().plusHours(2));
+
+        assertThatCode(() -> validator.validarAprobacion(pedido, pago,
+                new BigDecimal("236.00"), null))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("N3/N5: rechaza aprobar caja si el pedido ya expiró")
+    void rechazaAprobarCajaDePedidoExpirado() {
+        pago.setEstadoPago("PENDIENTE");
+        pago.setMetodoPago("PAGO_EN_TIENDA");
+        pedido.setExpiraEn(LocalDateTime.now().minusMinutes(1));
+
+        assertThatThrownBy(() -> validator.validarAprobacion(pedido, pago,
+                new BigDecimal("236.00"), null))
+                .isInstanceOf(PagoRechazadoException.class)
+                .extracting("motivo").isEqualTo(MotivoRechazo.ESTADO_PAGO_INVALIDO);
+    }
+
+    @Test
+    @DisplayName("N5: rechaza aprobar un pago ya COMPLETADO, RECHAZADO o EXPIRADO")
+    void rechazaAprobarEstadosTerminales() {
+        for (String estado : new String[]{"COMPLETADO", "RECHAZADO", "EXPIRADO", "REEMBOLSADO"}) {
+            pago.setEstadoPago(estado);
+
+            assertThatThrownBy(() -> validator.validarAprobacion(pedido, pago,
+                    new BigDecimal("236.00"), "OP-12"))
+                    .as("estado %s", estado)
+                    .isInstanceOf(PagoRechazadoException.class)
+                    .extracting("motivo").isEqualTo(MotivoRechazo.ESTADO_PAGO_INVALIDO);
+        }
+    }
+
+    @Test
+    @DisplayName("N5: la aprobación exige moneda PEN (no nula)")
+    void aprobacionExigeMonedaPen() {
+        pago.setEstadoPago("EN_VERIFICACION");
+        pago.setMoneda(null);
+
+        assertThatThrownBy(() -> validator.validarAprobacion(pedido, pago,
+                new BigDecimal("236.00"), "OP-13"))
+                .isInstanceOf(PagoRechazadoException.class)
+                .extracting("motivo").isEqualTo(MotivoRechazo.MONEDA_INVALIDA);
+    }
+
+    @Test
+    @DisplayName("N5: la aprobación exige monto recibido exacto")
+    void aprobacionExigeMontoExacto() {
+        pago.setEstadoPago("EN_VERIFICACION");
+
+        assertThatThrownBy(() -> validator.validarAprobacion(pedido, pago,
+                new BigDecimal("235.99"), "OP-14"))
+                .isInstanceOf(PagoRechazadoException.class)
+                .extracting("motivo").isEqualTo(MotivoRechazo.MONTO_NO_COINCIDE);
+    }
 }

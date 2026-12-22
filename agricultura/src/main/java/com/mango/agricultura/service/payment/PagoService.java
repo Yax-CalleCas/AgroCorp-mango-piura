@@ -34,6 +34,12 @@ public interface PagoService {
     /** BR-P17: reembolso por cancelación autorizada, idempotente. */
     void reembolsarPorCancelacion(Pedido pedido, ContextoPeticion contexto);
 
+    /** N6/N2: true si el pedido tiene una transferencia esperando verificación. */
+    boolean tienePagoEnVerificacion(Integer pedidoId);
+
+    /** True si el comercio tiene datos reales para ofrecer TRANSFERENCIA_QR. */
+    boolean transferenciaQrDisponible();
+
     /** Job: expira pagos cuyo QR venció sin declaración. */
     boolean expirarSiCorresponde(com.mango.agricultura.model.Pago pago);
 

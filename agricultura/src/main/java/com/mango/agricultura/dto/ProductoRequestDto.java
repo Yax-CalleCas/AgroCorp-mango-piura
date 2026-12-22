@@ -88,6 +88,30 @@ public class ProductoRequestDto {
     @Size(max = 500, message = "La URL de imagen no puede superar 500 caracteres")
     private String imagenUrl;
 
+    // --- Bloque 4: ficha técnica y datos regulatorios ---
+
+    @Size(max = 150, message = "El ingrediente activo no puede superar 150 caracteres")
+    private String ingredienteActivo;
+
+    @Size(max = 60, message = "El registro SENASA no puede superar 60 caracteres")
+    private String registroSenasa;
+
+    @Size(max = 20, message = "La categoría tóxica no puede superar 20 caracteres")
+    private String categoriaToxica;
+
+    @jakarta.validation.constraints.Min(value = 0, message = "El periodo de carencia no puede ser negativo")
+    @jakarta.validation.constraints.Max(value = 365, message = "El periodo de carencia no puede superar 365 días")
+    private Integer periodoCarenciaDias;
+
+    @Size(max = 500, message = "La URL de ficha técnica no puede superar 500 caracteres")
+    private String fichaTecnicaUrl;
+
+    @Size(max = 500, message = "La URL de hoja de seguridad no puede superar 500 caracteres")
+    private String hojaSeguridadUrl;
+
+    @Size(max = 40, message = "El tipo de aplicación no puede superar 40 caracteres")
+    private String tipoAplicacion;
+
     /** IDs de plagas/enfermedades que combate. null = no modificar. */
     private List<Integer> plagasIds;
 
