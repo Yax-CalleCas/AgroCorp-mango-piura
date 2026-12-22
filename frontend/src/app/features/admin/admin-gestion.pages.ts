@@ -1,14 +1,23 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PedidoService } from '../../core/services/pedido.service';
 import { CalificacionService } from '../../core/services/chat.service';
 import { AdminService } from '../../core/services/chat.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { Calificacion, EstadoPedido, Pedido, UsuarioAdmin } from '../../core/models/api.models';
+import {
+  Calificacion,
+  CrearUsuarioRequest,
+  EstadoPedido,
+  Pedido,
+  Rol,
+  UsuarioAdmin,
+} from '../../core/models/api.models';
 import { EstadoPedidoPipe, FechaPipe, SolesPipe } from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ConfirmService } from '../../shared/ui/confirm.service';
+import { ModalComponent } from '../../shared/ui/modal.component';
 
 /**
  * Gestión de pedidos: ciclo completo de estados y confirmación de pagos.
@@ -287,7 +296,7 @@ export class AdminPedidosPage implements OnInit {
 @Component({
   selector: 'app-admin-usuarios',
   standalone: true,
-  imports: [FechaPipe, EmptyStateComponent, IconComponent],
+  imports: [ReactiveFormsModule, FechaPipe, EmptyStateComponent, IconComponent, ModalComponent],
   template: `
     <div class="space-y-5">
       <div class="flex flex-wrap items-end justify-between gap-3">
@@ -299,21 +308,29 @@ export class AdminPedidosPage implements OnInit {
             Usuarios
           </h1>
           <p class="mt-1 text-[13px] text-ink-500">
-            {{ usuarios().length }} cuentas · asigna roles y controla el acceso.
+            {{ usuarios().length }} cuentas · crea usuarios, asigna roles y controla el acceso.
           </p>
         </div>
 
-        <select
-          class="field !w-auto !min-h-0 !py-2 text-[12px]"
-          [value]="filtroRol()"
-          (change)="cambiarFiltro($any($event.target).value)"
-          aria-label="Filtrar por rol"
-        >
-          <option value="">Todos los roles</option>
-          <option value="CLIENTE">Clientes</option>
-          <option value="AGRONOMO">Agrónomos</option>
-          <option value="ADMIN">Administradores</option>
-        </select>
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            class="field !w-auto !min-h-0 !py-2 text-[12px]"
+            [value]="filtroRol()"
+            (change)="cambiarFiltro($any($event.target).value)"
+            aria-label="Filtrar por rol"
+          >
+            <option value="">Todos los roles</option>
+            <option value="CLIENTE">Clientes</option>
+            <option value="AGRONOMO">Agrónomos</option>
+            <option value="CAJERO">Cajeros</option>
+            <option value="ADMIN">Administradores</option>
+          </select>
+
+          <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()">
+            <app-icon name="plus" [tamano]="14" />
+            Nuevo usuario
+          </button>
+        </div>
       </div>
 
       @if (cargando()) {
@@ -408,18 +425,154 @@ export class AdminPedidosPage implements OnInit {
         </div>
       }
     </div>
+
+    <app-modal
+      [abierto]="modalAbierto()"
+      titulo="Nuevo usuario"
+      subtitulo="Crea una cuenta y asígnale el rol con el que accederá al sistema."
+      ancho="md"
+      (cerrar)="cerrarModal()"
+    >
+      <form class="space-y-4" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label for="nuevo-nombre" class="label">Nombre completo *</label>
+            <input
+              id="nuevo-nombre"
+              type="text"
+              class="field"
+              [class.field-invalid]="invalido('nombre')"
+              formControlName="nombre"
+              placeholder="Ej. María Torres"
+              autocomplete="off"
+            />
+            @if (invalido('nombre')) {
+              <p class="hint-error">
+                <app-icon name="alert" [tamano]="12" />
+                El nombre es obligatorio (máximo 100 caracteres).
+              </p>
+            }
+          </div>
+
+          <div>
+            <label for="nuevo-email" class="label">Correo electrónico *</label>
+            <input
+              id="nuevo-email"
+              type="email"
+              class="field"
+              [class.field-invalid]="invalido('email')"
+              formControlName="email"
+              placeholder="usuario@agrocorp.com"
+              autocomplete="off"
+            />
+            @if (invalido('email')) {
+              <p class="hint-error">
+                <app-icon name="alert" [tamano]="12" />
+                Ingresa un correo electrónico válido.
+              </p>
+            }
+          </div>
+
+          <div>
+            <label for="nuevo-telefono" class="label">Teléfono</label>
+            <input
+              id="nuevo-telefono"
+              type="tel"
+              class="field"
+              [class.field-invalid]="invalido('telefono')"
+              formControlName="telefono"
+              placeholder="999 000 000"
+              maxlength="20"
+            />
+            @if (invalido('telefono')) {
+              <p class="hint-error">
+                <app-icon name="alert" [tamano]="12" />
+                El teléfono no puede superar los 20 caracteres.
+              </p>
+            }
+          </div>
+
+          <div>
+            <label for="nuevo-password" class="label">Contraseña *</label>
+            <input
+              id="nuevo-password"
+              type="password"
+              class="field"
+              [class.field-invalid]="invalido('password')"
+              formControlName="password"
+              placeholder="Mínimo 6 caracteres"
+              autocomplete="new-password"
+            />
+            @if (invalido('password')) {
+              <p class="hint-error">
+                <app-icon name="alert" [tamano]="12" />
+                La contraseña debe tener al menos 6 caracteres.
+              </p>
+            }
+          </div>
+
+          <div>
+            <label for="nuevo-rol" class="label">Rol *</label>
+            <select id="nuevo-rol" class="field" formControlName="rol">
+              @for (rol of roles; track rol) {
+                <option [value]="rol">{{ etiquetaRol(rol) }}</option>
+              }
+            </select>
+          </div>
+
+          <label
+            class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-ink-200/70 px-3.5 py-3 sm:col-span-2"
+          >
+            <input
+              type="checkbox"
+              formControlName="activo"
+              class="h-4 w-4 rounded accent-brand-700"
+            />
+            <span class="text-[12px] font-medium text-ink-700">
+              Cuenta activa desde el primer momento
+            </span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" (click)="cerrarModal()">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardando()">
+            @if (guardando()) {
+              <span
+                class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+              ></span>
+              Creando...
+            } @else {
+              Crear usuario
+            }
+          </button>
+        </div>
+      </form>
+    </app-modal>
   `,
 })
 export class AdminUsuariosPage implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly notify = inject(NotificationService);
   private readonly confirm = inject(ConfirmService);
+  private readonly fb = inject(FormBuilder);
 
   readonly usuarios = signal<UsuarioAdmin[]>([]);
   readonly cargando = signal(true);
   readonly filtroRol = signal('');
+  readonly modalAbierto = signal(false);
+  readonly guardando = signal(false);
 
-  readonly roles = ['VISITANTE', 'CLIENTE', 'AGRONOMO', 'ADMIN'];
+  readonly roles: Rol[] = ['CLIENTE', 'AGRONOMO', 'CAJERO', 'ADMIN', 'VISITANTE'];
+
+  readonly form = this.fb.nonNullable.group({
+    nombre: ['', [Validators.required, Validators.maxLength(100)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+    telefono: ['', [Validators.maxLength(20)]],
+    password: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(100)]],
+    rol: ['CLIENTE' as Rol, [Validators.required]],
+    activo: [true],
+  });
 
   ngOnInit(): void {
     this.cargar();
@@ -430,9 +583,65 @@ export class AdminUsuariosPage implements OnInit {
       VISITANTE: 'Visitante',
       CLIENTE: 'Cliente',
       AGRONOMO: 'Agrónomo',
+      CAJERO: 'Cajero',
       ADMIN: 'Administrador',
     };
     return etiquetas[rol] ?? rol;
+  }
+
+  invalido(campo: string): boolean {
+    const control = this.form.get(campo);
+    return !!control && control.invalid && (control.touched || control.dirty);
+  }
+
+  abrirCrear(): void {
+    this.form.reset({
+      nombre: '',
+      email: '',
+      telefono: '',
+      password: '',
+      rol: 'CLIENTE',
+      activo: true,
+    });
+    this.modalAbierto.set(true);
+  }
+
+  cerrarModal(): void {
+    if (this.guardando()) return;
+    this.modalAbierto.set(false);
+  }
+
+  guardar(): void {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    const valores = this.form.getRawValue();
+    const request: CrearUsuarioRequest = {
+      nombre: valores.nombre.trim(),
+      email: valores.email.trim(),
+      telefono: valores.telefono.trim() || null,
+      password: valores.password,
+      rol: valores.rol,
+      activo: valores.activo,
+    };
+
+    this.guardando.set(true);
+    this.adminService.crearUsuario(request).subscribe({
+      next: (usuario) => {
+        this.guardando.set(false);
+        this.modalAbierto.set(false);
+        this.notify.exito(
+          `Usuario ${usuario.nombre} creado con rol ${this.etiquetaRol(usuario.rol)}.`,
+        );
+        if (this.filtroRol() && this.filtroRol() !== usuario.rol) {
+          this.filtroRol.set('');
+        }
+        this.cargar();
+      },
+      error: () => this.guardando.set(false),
+    });
   }
 
   cambiarFiltro(rol: string): void {

@@ -7,6 +7,7 @@ import {
   Calificacion,
   ChatRequest,
   ChatResponse,
+  CrearUsuarioRequest,
   Dashboard,
   DlqMensaje,
   HistorialChat,
@@ -85,6 +86,10 @@ export class AdminService {
     }
     const suffix = query.toString() ? `?${query.toString()}` : '';
     return this.http.get<UsuarioAdmin[]>(`${this.base}/usuarios${suffix}`);
+  }
+
+  crearUsuario(request: CrearUsuarioRequest): Observable<UsuarioAdmin> {
+    return this.http.post<UsuarioAdmin>(`${this.base}/usuarios`, request);
   }
 
   cambiarRol(id: number, rol: string): Observable<UsuarioAdmin> {

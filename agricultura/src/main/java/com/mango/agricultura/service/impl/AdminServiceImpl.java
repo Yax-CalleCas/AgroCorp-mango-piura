@@ -1,6 +1,7 @@
 package com.mango.agricultura.service.impl;
 
 import com.mango.agricultura.dto.BloqueoCuentaDto;
+import com.mango.agricultura.dto.CrearUsuarioRequestDto;
 import com.mango.agricultura.dto.DashboardDto;
 import com.mango.agricultura.dto.UsuarioAdminDto;
 import com.mango.agricultura.exception.BusinessException;
@@ -16,6 +17,7 @@ import com.mango.agricultura.security.SecurityUtils;
 import com.mango.agricultura.service.AdminService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -42,6 +44,7 @@ public class AdminServiceImpl implements AdminService {
     private final PedidoRepository pedidoRepository;
     private final ProductoQuimicoRepository productoRepository;
     private final CalificacionRepository calificacionRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional(readOnly = true)
@@ -50,6 +53,37 @@ public class AdminServiceImpl implements AdminService {
         return usuarioRepository.buscarParaAdmin(rolFiltro, activo).stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public UsuarioAdminDto crearUsuario(CrearUsuarioRequestDto request) {
+        String email = request.getEmail().trim().toLowerCase();
+        if (usuarioRepository.existsByEmailIgnoreCase(email)) {
+            throw new BusinessException("Ya existe un usuario con el correo " + email,
+                    HttpStatus.CONFLICT, "EMAIL_DUPLICADO");
+        }
+
+        Rol rol = rolRepository.findByNombreIgnoreCase(request.getRol().trim())
+                .orElseThrow(() -> new BusinessException("El rol " + request.getRol() + " no existe",
+                        HttpStatus.BAD_REQUEST, "ROL_INEXISTENTE"));
+
+        String telefono = StringUtils.hasText(request.getTelefono())
+                ? request.getTelefono().trim()
+                : null;
+
+        Usuario usuario = Usuario.builder()
+                .nombre(request.getNombre().trim())
+                .email(email)
+                .password(passwordEncoder.encode(request.getPassword()))
+                .telefono(telefono)
+                .activo(request.getActivo() == null || request.getActivo())
+                .rol(rol)
+                .intentosFallidos(0)
+                .nivelBloqueo((short) 0)
+                .build();
+
+        return toDto(usuarioRepository.save(usuario));
     }
 
     @Override

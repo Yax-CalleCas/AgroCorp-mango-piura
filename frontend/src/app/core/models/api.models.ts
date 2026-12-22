@@ -526,6 +526,16 @@ export interface UsuarioAdmin {
   bloqueadoHasta?: string | null;
 }
 
+/** Alta de usuarios desde el panel de administración. */
+export interface CrearUsuarioRequest {
+  nombre: string;
+  email: string;
+  password: string;
+  telefono?: string | null;
+  rol: Rol;
+  activo?: boolean;
+}
+
 /* ---------------- Errores ---------------- */
 
 export interface ApiError {
