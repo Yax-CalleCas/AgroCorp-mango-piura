@@ -2,9 +2,11 @@ package com.mango.agricultura.service.impl;
 
 import com.mango.agricultura.config.PedidoProperties;
 import com.mango.agricultura.dto.PedidoRequestDto;
+import com.mango.agricultura.exception.BusinessException;
 import com.mango.agricultura.exception.StockInsuficienteException;
 import com.mango.agricultura.mapper.PedidoMapper;
 import com.mango.agricultura.model.Pedido;
+import com.mango.agricultura.model.ProductoPresentacion;
 import com.mango.agricultura.model.ProductoQuimico;
 import com.mango.agricultura.model.Rol;
 import com.mango.agricultura.model.Usuario;
@@ -27,12 +29,15 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -104,7 +109,7 @@ class PedidoServiceImplTest {
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(1, 3)))
+                .items(List.of(item(1, 3)))
                 .build();
 
         var resultado = pedidoService.registrar(request);
@@ -118,19 +123,99 @@ class PedidoServiceImplTest {
     }
 
     @Test
+    @DisplayName("H01: el precio sale de la presentación, nunca del precio heredado")
+    void cobraPrecioDeLaPresentacion() {
+        // El producto vale 10.00 pero la presentación elegida vale 45.90.
+        ProductoQuimico producto = producto(1, "Fungicida", "10.00", "10", "1");
+        producto.getPresentaciones().get(0).setPrecio(new BigDecimal("45.90"));
+        prepararGuardado(cliente, producto);
+
+        PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
+                .items(List.of(item(1, 2)))
+                .build();
+
+        var resultado = pedidoService.registrar(request);
+
+        assertThat(resultado.getDetalles().get(0).getPrecioUnitario())
+                .isEqualByComparingTo("45.90");
+        assertThat(resultado.getSubtotal()).isEqualByComparingTo("91.80");
+    }
+
+    @Test
+    @DisplayName("H01: línea sin presentaciónId se rechaza con 400")
+    void rechazaLineaSinPresentacion() {
+        when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
+
+        PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
+                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(1, 2, null)))
+                .build();
+
+        assertThatThrownBy(() -> pedidoService.registrar(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("presentación")
+                .extracting("motivo").isEqualTo("PRESENTACION_INVALIDA");
+
+        verify(productoRepository, never()).findById(any());
+    }
+
+    @Test
+    @DisplayName("H01: presentación de otro producto se rechaza con 400")
+    void rechazaPresentacionAjena() {
+        ProductoQuimico producto = producto(1, "Fungicida", "10.00", "10", "1");
+        when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
+        when(productoRepository.findByIdForUpdate(1)).thenReturn(Optional.of(producto));
+
+        PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
+                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(1, 1, 999)))
+                .build();
+
+        assertThatThrownBy(() -> pedidoService.registrar(request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("no está disponible")
+                .extracting("motivo").isEqualTo("PRESENTACION_INVALIDA");
+    }
+
+    @Test
+    @DisplayName("H19: el producto se bloquea con findByIdForUpdate y no con findById")
+    void usaBloqueoDeProducto() {
+        ProductoQuimico producto = producto(1, "Fungicida", "45.90", "10", "1");
+        prepararGuardado(cliente, producto);
+
+        PedidoRequestDto request = PedidoRequestDto.builder()
+                .modoEntrega("RECOJO")
+                .tipoComprobante("BOLETA")
+                .documentoReceptor("12345678")
+                .items(List.of(item(1, 1)))
+                .build();
+
+        pedidoService.registrar(request);
+
+        verify(productoRepository, org.mockito.Mockito.atLeastOnce()).findByIdForUpdate(1);
+        verify(productoRepository, never()).findById(any());
+    }
+
+    @Test
     @DisplayName("Rechaza la compra cuando no hay stock suficiente y no descuenta inventario")
     void rechazaStockInsuficiente() {
         ProductoQuimico producto = producto(2, "Insecticida", "62.50", "2", "1");
 
         when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
-        when(productoRepository.findById(2)).thenReturn(Optional.of(producto));
         when(productoRepository.findByIdForUpdate(2)).thenReturn(Optional.of(producto));
 
         PedidoRequestDto request = PedidoRequestDto.builder()
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(2, 5)))
+                .items(List.of(item(2, 5)))
                 .build();
 
         assertThatThrownBy(() -> pedidoService.registrar(request))
@@ -151,9 +236,7 @@ class PedidoServiceImplTest {
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(
-                        new PedidoRequestDto.ItemPedidoRequestDto(1, 2),
-                        new PedidoRequestDto.ItemPedidoRequestDto(2, 1)))
+                .items(List.of(item(1, 2), item(2, 1)))
                 .build();
 
         var resultado = pedidoService.registrar(request);
@@ -175,7 +258,7 @@ class PedidoServiceImplTest {
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(4, 2)))
+                .items(List.of(item(4, 2)))
                 .build();
 
         var resultado = pedidoService.registrar(request);
@@ -197,7 +280,7 @@ class PedidoServiceImplTest {
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(6, 3)))
+                .items(List.of(item(6, 3)))
                 .build();
 
         pedidoService.registrar(request);
@@ -205,8 +288,41 @@ class PedidoServiceImplTest {
         assertThat(producto.getStock()).isEqualByComparingTo("7.500");
     }
 
+    @Test
+    @DisplayName("H08: el detalle del pedido usa una consulta sin doble bolsa y mapea pagos")
+    void obtenerPedidoMaPpeaPagosSinDobleBolsa() {
+        Pedido pedido = Pedido.builder()
+                .id(5)
+                .cliente(cliente)
+                .estadoPedido("PENDIENTE")
+                .subtotal(new BigDecimal("10.00"))
+                .igv(new BigDecimal("1.80"))
+                .total(new BigDecimal("11.80"))
+                .detalles(new ArrayList<>())
+                .pagos(new ArrayList<>())
+                .build();
+
+        when(pedidoRepository.findByIdConDetalles(5)).thenReturn(Optional.of(pedido));
+
+        var dto = pedidoService.obtenerPorId(5);
+
+        assertThat(dto.getId()).isEqualTo(5);
+        assertThat(dto.getDetalles()).isEmpty();
+        assertThat(dto.getPago()).isNull();
+    }
+
+    /** Línea con la presentación por defecto del producto de prueba. */
+    private PedidoRequestDto.ItemPedidoRequestDto item(int productoId, int cantidad) {
+        return new PedidoRequestDto.ItemPedidoRequestDto(productoId, cantidad,
+                presentacionDe(productoId));
+    }
+
+    private static int presentacionDe(int productoId) {
+        return productoId * 100 + 1;
+    }
+
     private ProductoQuimico producto(int id, String nombre, String precio, String stock, String factor) {
-        return ProductoQuimico.builder()
+        ProductoQuimico producto = ProductoQuimico.builder()
                 .id(id)
                 .nombre(nombre)
                 .precio(new BigDecimal(precio))
@@ -214,13 +330,24 @@ class PedidoServiceImplTest {
                 .unidadesPorPresentacion(new BigDecimal(factor))
                 .unidadMedida("KG")
                 .activo(true)
+                .presentaciones(new ArrayList<>())
                 .build();
+
+        producto.getPresentaciones().add(ProductoPresentacion.builder()
+                .id(presentacionDe(id))
+                .producto(producto)
+                .nombre("Presentación " + factor)
+                .factorBase(new BigDecimal(factor))
+                .precio(new BigDecimal(precio))
+                .activo(true)
+                .build());
+
+        return producto;
     }
 
     private void prepararGuardado(Usuario cliente, ProductoQuimico... productos) {
         when(usuarioRepository.findById(7)).thenReturn(Optional.of(cliente));
         for (ProductoQuimico p : productos) {
-            when(productoRepository.findById(p.getId())).thenReturn(Optional.of(p));
             when(productoRepository.findByIdForUpdate(p.getId())).thenReturn(Optional.of(p));
         }
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));

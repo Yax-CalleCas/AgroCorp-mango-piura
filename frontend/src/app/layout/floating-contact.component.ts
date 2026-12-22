@@ -1,4 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
 import { CONTACTO, MAIL_URL, TEL_URL, WHATSAPP_URL } from '../core/config/site.config';
 import { IconComponent } from '../shared/ui/icon.component';
 
@@ -6,6 +9,8 @@ import { IconComponent } from '../shared/ui/icon.component';
  * Contacto rápido flotante para móvil y escritorio.
  * Abre un diálogo con llamada, WhatsApp y correo; se cierra con Escape o clic
  * fuera. Los canales se configuran en `core/config/site.config.ts`.
+ *
+ * H27: se oculta en el carrito/checkout para no tapar el subtotal en móvil.
  */
 @Component({
   selector: 'app-floating-contact',
@@ -16,6 +21,7 @@ import { IconComponent } from '../shared/ui/icon.component';
     '(document:keydown.escape)': 'abierto.set(false)',
   },
   template: `
+    @if (!oculto()) {
     <div class="fixed bottom-4 right-4 z-50 print-hidden sm:bottom-6 sm:right-6">
       @if (abierto()) {
         <div
@@ -125,6 +131,7 @@ import { IconComponent } from '../shared/ui/icon.component';
         }
       </button>
     </div>
+    }
   `,
 })
 export class FloatingContactComponent {
@@ -133,7 +140,19 @@ export class FloatingContactComponent {
   readonly whatsappUrl = WHATSAPP_URL;
   readonly mailUrl = MAIL_URL;
 
+  private readonly router = inject(Router);
+
   readonly abierto = signal(false);
+
+  /** H27: en carrito/checkout el botón tapaba el subtotal a 375 px. */
+  readonly oculto = toSignal(
+    this.router.events.pipe(
+      filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd),
+      map((evento) => evento.urlAfterRedirects.startsWith('/carrito')),
+      startWith(this.router.url.startsWith('/carrito')),
+    ),
+    { initialValue: this.router.url.startsWith('/carrito') },
+  );
 
   alternar(evento: MouseEvent): void {
     evento.stopPropagation();

@@ -30,17 +30,6 @@ public interface PedidoRepository extends JpaRepository<Pedido, Integer> {
             """)
     Optional<Pedido> findByIdConDetalles(@Param("id") Integer id);
 
-    /** Pedido con historial de pagos precargado. */
-    @Query("""
-            SELECT DISTINCT p FROM Pedido p
-            JOIN FETCH p.cliente
-            LEFT JOIN FETCH p.detalles d
-            LEFT JOIN FETCH d.producto
-            LEFT JOIN FETCH p.pagos
-            WHERE p.id = :id
-            """)
-    Optional<Pedido> findByIdConPagos(@Param("id") Integer id);
-
     /**
      * BR-P16: bloqueo pesimista del pedido. Toda decisión de pago se toma con
      * esta fila bloqueada para que dos confirmaciones concurrentes no creen

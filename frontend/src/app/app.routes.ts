@@ -98,6 +98,28 @@ export const routes: Routes = [
           import('./features/admin/admin-gestion.pages').then((m) => m.AdminCalificacionesPage),
         title: 'Calificaciones · Administración',
       },
+      {
+        path: 'bloqueados',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
+        loadComponent: () =>
+          import('./features/admin/admin-seguridad.pages').then((m) => m.AdminBloqueadosPage),
+        title: 'Cuentas bloqueadas · Administración',
+      },
+      {
+        path: 'dlq',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
+        loadComponent: () =>
+          import('./features/admin/admin-seguridad.pages').then((m) => m.AdminDlqPage),
+        title: 'Mensajes en DLQ · Administración',
+      },
+      {
+        path: '**',
+        loadComponent: () =>
+          import('./features/not-found/not-found.page').then((m) => m.NotFoundPage),
+        title: 'Página no encontrada · Administración',
+      },
     ],
   },
 
@@ -180,8 +202,13 @@ export const routes: Routes = [
         canActivate: [authGuard],
         title: 'Mi perfil · AgroCorp Piura',
       },
+      {
+        // H27: 404 real (antes el wildcard redirigía a inicio).
+        path: '**',
+        loadComponent: () =>
+          import('./features/not-found/not-found.page').then((m) => m.NotFoundPage),
+        title: 'Página no encontrada · AgroCorp Piura',
+      },
     ],
   },
-
-  { path: '**', redirectTo: '' },
 ];

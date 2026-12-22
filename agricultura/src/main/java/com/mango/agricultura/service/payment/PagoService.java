@@ -43,14 +43,6 @@ public interface PagoService {
     /** Job: expira pagos cuyo QR venció sin declaración. */
     boolean expirarSiCorresponde(com.mango.agricultura.model.Pago pago);
 
-    /** Wrapper @Deprecated del contrato anterior. */
-    @Deprecated(since = "2026-11", forRemoval = false)
-    PagoDto crearIntencionLegacy(Integer pedidoId, com.mango.agricultura.dto.PagoRequestDto request);
-
-    /** Wrapper @Deprecated del contrato anterior. */
-    @Deprecated(since = "2026-11", forRemoval = false)
-    PagoDto confirmarLegacy(Integer pedidoId, String codigoOperacion);
-
     /** Webhook bancario idempotente por transactionId. */
     PagoDto confirmarDesdeWebhook(String referenciaQr, String transactionId,
                                   java.math.BigDecimal monto, String moneda);

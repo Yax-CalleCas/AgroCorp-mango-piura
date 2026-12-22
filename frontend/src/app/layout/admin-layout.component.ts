@@ -231,6 +231,8 @@ export class AdminLayoutComponent {
     { ruta: '/admin/pagos', etiqueta: 'Conciliación de pagos', icono: 'shield-check', descripcion: 'Transferencias y QR', roles: ['ADMIN'] },
     { ruta: '/admin/pedidos', etiqueta: 'Pedidos', icono: 'package', descripcion: 'Estados y pagos', roles: ['ADMIN'] },
     { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: 'users', descripcion: 'Roles y accesos', roles: ['ADMIN'] },
+    { ruta: '/admin/bloqueados', etiqueta: 'Cuentas bloqueadas', icono: 'lock', descripcion: 'Bloqueos y desbloqueos', roles: ['ADMIN'] },
+    { ruta: '/admin/dlq', etiqueta: 'Mensajes DLQ', icono: 'refresh', descripcion: 'Reproceso de eventos', roles: ['ADMIN'] },
     { ruta: '/admin/calificaciones', etiqueta: 'Calificaciones', icono: 'star', descripcion: 'Reseñas de clientes', roles: ['ADMIN'] },
   ];
 

@@ -8,6 +8,7 @@ import {
   AuthResponse,
   LoginRequest,
   RegisterRequest,
+  RegistroResponse,
   Rol,
   UsuarioResponse,
 } from '../models/api.models';
@@ -87,10 +88,9 @@ export class AuthService {
       .pipe(tap((respuesta) => this.guardarSesion(respuesta)));
   }
 
-  registrar(request: RegisterRequest): Observable<AuthResponse> {
-    return this.http
-      .post<AuthResponse>(`${environment.apiUrl}/auth/register`, request)
-      .pipe(tap((respuesta) => this.guardarSesion(respuesta)));
+  /** H15: el backend responde igual exista o no el correo; no se inicia sesión. */
+  registrar(request: RegisterRequest): Observable<RegistroResponse> {
+    return this.http.post<RegistroResponse>(`${environment.apiUrl}/auth/register`, request);
   }
 
   /** Revalida el perfil con el token actual (útil al recargar la app). */

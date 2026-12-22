@@ -38,7 +38,7 @@ plataforma garantiza tres cosas:
 | Transactional outbox | La base y el broker no comparten transacción; el outbox elimina la ventana de pérdida. |
 | Bloqueo progresivo por cuenta **y** por IP | Por cuenta evita el ataque rotando IPs; por IP evita que un tercero bloquee a un usuario legítimo. |
 | Webhook con firma HMAC del cuerpo crudo | El banco no envía credenciales en cada llamada; la firma prueba el origen. Solo se activa con `PAYMENT_VERIFICATION_PROVIDER=BANK_WEBHOOK`. |
-| Migraciones Flyway con `ddl-auto: validate` | El esquema solo cambia por migración (`V1__esquema_inicial.sql`); la app falla al arrancar si la base no coincide. |
+| Migraciones Flyway con `ddl-auto: validate` | El esquema solo cambia por migración (`V1__esquema_inicial.sql`, `V2__checks_integridad.sql`); la app falla al arrancar si la base no coincide. |
 | Secretos y datos del comercio por entorno | `JWT_SECRET`, `PAYMENT_QR_SECRET` y `PAYMENT_WEBHOOK_SECRET` no tienen valor por defecto. Sin CCI/cuenta/nombre reales, la transferencia QR se deshabilita y solo queda pago en tienda. |
 
 ## Estructura
@@ -64,11 +64,15 @@ cd ../frontend
 npm run build
 ```
 
-Evidencia de la iteración del **2026-12-21**: **69 pruebas unitarias en 13 clases,
-0 fallos**; la migración V1 se validó en una base PostgreSQL local y el arranque
-del backend se verificó contra ella; `npm run build` del frontend finalizó sin
-errores. Las pruebas de integración con Testcontainers compilan, pero **no se
-ejecutaron en este entorno porque el daemon de Docker no estaba disponible**.
+Evidencia de la iteración del **2026-12-21/22**: **89 pruebas unitarias en 18 clases,
+0 fallos** (`mvn test`, que excluye las Testcontainers); la migración V1 se
+validó antes en una base PostgreSQL local y `V2__checks_integridad.sql` se revisó
+contra el esquema de V1. `mvn -DskipTests package` generó el jar y `npm run build`
+del frontend finalizó sin errores. `npm audit` quedó en **0 vulnerabilidades**
+tras actualizar las dependencias de Angular 22.3.4 / `@angular/build` 22.3.2.
+Las pruebas de integración con Testcontainers compilan, pero **no se ejecutaron
+en este entorno porque el daemon de Docker no estaba disponible**; la CI
+(`.github/workflows/ci.yml`) las ejecuta con `mvn verify`.
 El detalle está en [`AUTO-AUDITORIA.md`](AUTO-AUDITORIA.md) §8.
 
 ## Arranque local
@@ -98,14 +102,18 @@ Móviles II (Cibertec). El backend y el frontend implementan el flujo de compra,
 pago por transferencia QR o en tienda, conciliación ADMIN y cobro en caja:
 
 - Panel admin por roles (`/admin`): `ADMIN` (dashboard, catálogo, pagos, caja,
-  pedidos, usuarios, calificaciones) y `AGRONOMO` (solo edición técnica del
-  catálogo); `CAJERO` accede a `/admin/caja`.
+  pedidos, usuarios, cuentas bloqueadas, DLQ, calificaciones) y `AGRONOMO` (solo
+  edición técnica del catálogo); `CAJERO` accede a `/admin/caja`.
 - `/admin/pagos`: conciliación de transferencias (ADMIN).
 - `/admin/caja`: cobros en tienda (ADMIN y CAJERO).
+- `/admin/bloqueados`: desbloqueo de cuentas con motivo (ADMIN).
+- `/admin/dlq`: revisión y reproceso de mensajes muertos (ADMIN).
 - Checkout con entrega (recojo/envío), comprobante (boleta/factura), IGV y envío
-  calculados por el servidor.
+  calculados por el servidor; el precio siempre sale de la presentación elegida.
 - Imágenes y PDF almacenados en base de datos (`imagenes_archivo`).
 
-Pendientes explícitos: integración bancaria real, envío real de correo,
-pantallas admin de cuentas bloqueadas y DLQ, y páginas legales/RUC visible
-(requieren datos reales del titular; no se inventan).
+Pendientes explícitos: aplicar `V1` y `V2` en Neon con respaldo previo,
+integración bancaria real, envío real de correo, fotos propias de productos,
+páginas legales/RUC visible (requieren datos reales del titular; no se inventan)
+y el plan gratuito de Render que suspende el servicio tras 15 minutos de
+inactividad.

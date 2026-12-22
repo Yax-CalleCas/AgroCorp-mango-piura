@@ -277,3 +277,64 @@ Estos no se habrían detectado sin correr las pruebas:
    política de privacidad, aviso de cuentas oficiales junto al QR y términos.
 5. Integración bancaria real, envío real de correo y automatización contable de
    reembolsos.
+
+---
+
+## 9. Actualización 2026-12-22 — Correcciones de la auditoría (H01–H32)
+
+Esta sección **reemplaza** los estados de §8.3 en lo que corresponde; §8 se
+conserva como evidencia histórica.
+
+### 9.1 Balance de hallazgos corregidos
+
+| Hallazgo | Estado | Cambio principal |
+|---|---|---|
+| **H01** precio heredado | **Corregido** | `presentacionId` obligatorio (`@NotNull`); se eliminó el fallback a `producto.precio`; presentación ajena/inexistente → `400 PRESENTACION_INVALIDA`; la fusión N11 agrupa solo por `(productoId, presentacionId)`. |
+| **H08** doble bolsa JPA | **Corregido** | Se eliminó `findByIdConPagos` (dos `JOIN FETCH` de `List`); detalle y estado de pago usan `findByIdConDetalles` y cargan `pagos` dentro de la transacción. |
+| **H14** IP y rollback | **Corregido** | Nuevo `ClientIpResolver` (último salto de `X-Forwarded-For`, nunca el primero); `IpRateLimitService.registrar` corre en `REQUIRES_NEW`, así el 401 no borra `intento_login`. |
+| **H16** cuota de registro | **Corregido** | Tabla/entidad `intento_registro`; la cuota de registro ya no cuenta logins ni al revés. Cada intento (éxito o rechazo) se guarda en `REQUIRES_NEW`. |
+| **H15** enumeración | **Corregido** | Registro: siempre `201` + `RegistroResponseDto` neutro, sin token ni auto-login. Login: usuario inexistente devuelve `CredencialesInvalidasException` con `intentosRestantes` calculado por `emailHash`. |
+| **H13** ack/nack Rabbit | **Corregido** | Los `@RabbitListener` reciben `Channel`; `basicAck` tras procesar y `basicNack(tag,false,false)` ante error (DLQ, sin requeue infinito). |
+| **H19** stock bajo lock | **Corregido** | `registrar` carga el producto con `findByIdForUpdate` antes de precio/stock; ya no usa `findById`. |
+| **H10** rutas legacy | **Corregido** | Eliminados `POST /api/pedidos/{id}/pago`, `PATCH /api/pedidos/{id}/pago/confirmar`, `registrarPago`/`confirmarPago`, `crearIntencionLegacy`/`confirmarLegacy`, `PagoRequestDto` y los wrappers del frontend. |
+| **H09** código duplicado | **Corregido** | `GlobalExceptionHandler` traduce la violación de `uk_pago_codigo_operacion_ci` a `409 CODIGO_DUPLICADO`. |
+| **H18** CHECK de BD | **Corregido** | `V2__checks_integridad.sql` con `CHECK ... NOT VALID` idempotentes sobre las columnas reales de `V1`. |
+| **H12** UI bloqueados/DLQ | **Corregido** | Rutas `/admin/bloqueados` y `/admin/dlq` (solo ADMIN), enlaces en el sidebar, reutilizando el estilo del panel. |
+| **H25** pruebas/CI/Docker | **Corregido** | Surefire excluye integración; failsafe la ejecuta en `verify`; `.github/workflows/ci.yml` (JDK 25 + Node 22); el Dockerfile corre pruebas unitarias. |
+| **H26** peso de portada | **Corregido** | Portada reducida a 1600×620 (~337 KB) y PNG no usados eliminados. |
+| **H27** detalles UI | **Corregido** | Página 404 real; “Cancelar” solo en `PENDIENTE`/`PAGADO`/`EN_PROCESO`; contacto flotante oculto en `/carrito`. |
+| **H28** fotos de marcas | **Corregido (parcial)** | Ilustración propia `insumo-generico.svg`, `DataSeeder` actualizado, `V2` reemplaza solo URLs sembradas conocidas y se borraron los JPG de terceros. Fotos reales propias: pendientes. |
+| **H30** pool/TZ | **Corregido** | Hikari de `prod` `5/1` por `DB_POOL_MAX`/`DB_POOL_MIN`; `TZ=America/Lima` en Dockerfile y `-Duser.timezone`. Suspensión del plan gratuito de Render: pendiente manual. |
+| **H32** npm audit | **Corregido** | Angular alineado en 22.3.4 y `@angular/build` 22.3.2: `npm audit` → 0 vulnerabilidades. |
+
+### 9.2 Evidencia ejecutada (real)
+
+- `JAVA_HOME` = JDK 26, proyecto con `release 25`.
+- **`mvn -o -q test`** → **89 pruebas unitarias en 18 clases, 0 fallos**
+  (surefire excluye `*IntegrationTest` y `AgriculturaApplicationTests`).
+- **`mvn -o -q test-compile`** → compila también las clases de integración.
+- **`mvn -o -q -DskipTests package`** → jar generado.
+- **Frontend:** `npm run build` con Angular 22.3.4 → correcto;
+  `npm audit` → **0 vulnerabilidades**.
+- **Migraciones:** `V1` no se modificó; `V2` se revisó contra los nombres reales
+  de `V1` (tabla `producto_presentaciones`, columna `factor_base`, etc.). No se
+  ejecutó contra PostgreSQL/Neon en este entorno.
+- **Testcontainers:** compilan, pero **no se ejecutaron** (Docker no disponible
+  aquí). Los reportes de integración que hubiera en `target/` son de una corrida
+  anterior y no se usan como evidencia de esta iteración.
+
+### 9.3 Pendientes manuales al 2026-12-22
+
+1. **Neon:** aplicar `V1` y `V2` con respaldo previo; revisar duplicados en
+   `pagos.codigo_operacion` antes del índice único.
+2. **Render:** verificar/rotar variables y secretos; confirmar
+   `SPRING_PROFILES_ACTIVE=prod`, `DB_*`, `JWT_SECRET`, `PAYMENT_QR_SECRET`,
+   `PAYMENT_WEBHOOK_SECRET`, `TZ=America/Lima`, `APP_SEED_ENABLED=false`.
+3. **Datos legales/comerciales:** libro de reclamaciones, términos, privacidad,
+   RUC visible, boleta/factura SUNAT, recuperación de contraseña real, CCI/cuenta
+   y QR pagable real. Sin datos reales se mantiene QR deshabilitado.
+4. **Fotos propias** de productos y **correo real**.
+5. **Docker/CI:** ejecutar `mvn verify` con Docker activo (la CI lo hace en cada
+   push).
+6. **Plan gratuito de Render:** suspensión a los 15 min y arranque en frío; se
+   resuelve con plan de pago o monitor externo, no en código.

@@ -52,6 +52,7 @@ Variables de entorno principales:
 | `PEDIDO_MAX_PENDIENTES` | `3` (máximo de pedidos `PENDIENTE` por cliente) | no |
 | `PEDIDO_COSTO_ENVIO` | `15.00` (se suma cuando `modoEntrega=ENVIO`) | no |
 | `APP_SEED_ENABLED` | `true` en base/dev; `false` por defecto en `prod` y fijado en `render.yaml` | no (recomendado `false`) |
+| `DB_POOL_MAX`, `DB_POOL_MIN` | Hikari en `prod`: `5` y `1` (ajustado al plan gratuito de Neon); configurables por entorno | no |
 | `DEMO_PASSWORD` | Vacío. Solo en desarrollo: si tiene ≥12 caracteres crea las cuentas demo; nunca debe definirse en producción. | no (nunca en prod) |
 | `AUTH_MAX_INTENTOS` | `3` | no |
 | `AUTH_BLOQUEO_NIVEL1_SEGUNDOS` | `60` | no |
@@ -77,6 +78,11 @@ es PostgreSQL de Neon (externa). El blueprint no sustituye las variables
 Si el servicio no tiene los secretos, Render los genera al aplicar el blueprint; si
 ya existía, confirma que siguen definidos y rota cualquier valor que haya estado
 expuesto.
+
+> **Plan gratuito de Render (pendiente manual):** el servicio se suspende tras
+> 15 minutos sin tráfico y el primer acceso tarda en despertar. Es una limitación
+> del plan, no del código; para cobrar pagos reales se necesita un plan de pago o
+> un monitor externo que mantenga la instancia activa.
 
 ---
 
@@ -184,7 +190,13 @@ Cualquier estado --login OK o admin unlock--> ACTIVA (reset total)
   cuenta**, solo la IP, para evitar que un tercero pueda dejar fuera a un
   usuario legítimo (DoS).
 - **Anti-enumeración:** email inexistente ejecuta BCrypt contra un hash dummy y
-  devuelve el mismo status, cuerpo y tiempo.
+  devuelve el mismo status (401), mensaje y campo `intentosRestantes` que una
+  contraseña incorrecta (H15). Limitación residual: una cuenta inexistente no
+  llega a 429 porque no hay fila de usuario que bloquear.
+- **Auditoría de intentos:** los fallos se guardan en `intento_login` dentro de
+  una transacción `REQUIRES_NEW`, de modo que el rollback del 401 no borra la
+  fila (H14). Los registros usan la tabla `intento_registro` y una cuota separada
+  (H16).
 - Durante un bloqueo activo, una contraseña correcta también recibe 429.
 
 ### 3.5 Riesgos residuales
@@ -196,7 +208,7 @@ Cualquier estado --login OK o admin unlock--> ACTIVA (reset total)
 | **CAPTCHA (BR-A11)** | No implementado (era "opcional recomendado"). |
 | **Reembolso** | Se registra `REEMBOLSADO`; la devolución efectiva de dinero es manual/contable. |
 | **Lock distribuido** | Se usan locks de BD (`FOR UPDATE SKIP LOCKED`, `PESSIMISTIC_WRITE`), no ShedLock. Correcto para una instancia o varias con la misma BD. |
-| **Frontend admin** | Implementado: panel por roles (ADMIN, AGRONOMO, CAJERO), `/admin/pagos` y `/admin/caja`. Quedan pendientes las pantallas de cuentas bloqueadas y DLQ. |
+| **Frontend admin** | Implementado: panel por roles (ADMIN, AGRONOMO, CAJERO), `/admin/pagos`, `/admin/caja`, `/admin/bloqueados` y `/admin/dlq`. |
 | **Datos del comercio para QR** | Sin `PAYMENT_MERCHANT_CCI` (20 dígitos), cuenta y nombre reales, la transferencia QR se deshabilita y solo queda `PAGO_EN_TIENDA`. No hay CCI ni cuentas inventadas. |
 | **Páginas legales / RUC visible** | Pendiente: libro de reclamaciones, política de privacidad y aviso con RUC/cuentas oficiales requieren textos y datos reales del titular. |
 | **SLA de notificaciones** | Los consumidores registran el evento; el envío real de correo no está conectado. |
@@ -211,7 +223,7 @@ Cualquier estado --login OK o admin unlock--> ACTIVA (reset total)
 | Método | Ruta | Descripción |
 |---|---|---|
 | `POST` | `/api/auth/login` | Login con bloqueo progresivo |
-| `POST` | `/api/auth/register` | Registro (rate limit 5/h por IP) |
+| `POST` | `/api/auth/register` | Registro neutro (H15): responde `201` con el mismo mensaje exista o no el correo y no devuelve token; rate limit 5/h por IP |
 | `GET` | `/api/auth/me` | Perfil del token |
 | `GET` | `/api/pagos/metodos` | **Público (S1/C4):** `{transferenciaQrDisponible, metodos:[{codigo,disponible,descripcion}]}`; orden `PAGO_EN_TIENDA`, `TRANSFERENCIA_QR` |
 | `POST` | `/api/pedidos` | Crea pedido, valida stock y datos N10, calcula IGV/envío/total |
@@ -222,13 +234,14 @@ Cualquier estado --login OK o admin unlock--> ACTIVA (reset total)
 | `GET` | `/api/pedidos/{id}/pago/qr` | PNG del QR (`image/png`, `no-store`); solo pagos QR |
 | `GET` | `/api/pedidos/{id}/pago` | Estado + eventos |
 | `POST` | `/api/pedidos/{id}/pago/confirmar` | Declara el pago (409 con montos si no coincide) |
-| `POST` | `/api/pedidos/{id}/pago` | **@Deprecated** wrapper legacy |
-| `PATCH` | `/api/pedidos/{id}/pago/confirmar` | **@Deprecated** wrapper legacy |
 | `GET` | `/api/calificaciones/mias` | Calificaciones propias; exige JWT y se evalúa antes del `GET /api/calificaciones/**` público (S5) |
 
 **N10 — cuerpo de `POST /api/pedidos`:** además de `items` (`productoId`,
 `cantidad`, `presentacionId`), exige `modoEntrega` (`RECOJO` o `ENVIO`),
-`tipoComprobante` (`BOLETA` o `FACTURA`) y `documentoReceptor`. Con `ENVIO` es
+`tipoComprobante` (`BOLETA` o `FACTURA`) y `documentoReceptor`. `presentacionId`
+es **obligatorio** (H01): sin presentación se responde `400 PRESENTACION_INVALIDA`
+y el precio sale siempre de la presentación, nunca del precio heredado del
+producto. Con `ENVIO` es
 obligatoria `direccionEntrega` (≤255), se suma `costoEnvio` y el pedido debe
 estar dentro de `maxPendientesPorCliente`. Con `BOLETA` el documento es un DNI de
 8 dígitos; con `FACTURA` es un RUC de 11 dígitos y `razonSocial` (≤200) es
@@ -375,9 +388,23 @@ curl -s -X POST $BASE/admin/usuarios/4/desbloquear -H "Authorization: Bearer $TO
 
 ## 6. Migraciones Flyway y rollback
 
-La única migración versionada es
-[`src/main/resources/db/migration/V1__esquema_inicial.sql`](src/main/resources/db/migration/V1__esquema_inicial.sql),
-consolidada e **idempotente** (`IF NOT EXISTS` / `CREATE OR REPLACE`):
+Hay **dos** migraciones versionadas, en este orden:
+
+1. [`V1__esquema_inicial.sql`](src/main/resources/db/migration/V1__esquema_inicial.sql),
+   consolidada e **idempotente** (`IF NOT EXISTS` / `CREATE OR REPLACE`):
+2. [`V2__checks_integridad.sql`](src/main/resources/db/migration/V2__checks_integridad.sql),
+   también idempotente, añade lo siguiente:
+   - tabla `intento_registro` (cuota de registro separada de `intento_login`, H16);
+   - `CHECK ... NOT VALID` para precios, stock, cantidades, subtotales, totales,
+     envío y montos de pago (H18); se puede validar luego con
+     `ALTER TABLE <tabla> VALIDATE CONSTRAINT <nombre>;`;
+   - sustitución de las URLs sembradas de fotos de marcas de terceros por
+     `/img/productos/insumo-generico.svg` (H28).
+
+   **No se edita `V1`** una vez aplicada (checksum de Flyway). Los cambios de
+   esquema nuevos van en `V2` o posteriores.
+
+`V1` contiene:
 
 - Todas las tablas y columnas del modelo actual (roles, usuarios, catálogo,
   presentaciones, pedidos/detalles, pagos, eventos, outbox, bloqueos y
@@ -409,16 +436,18 @@ coincide con las entidades.
   validó el esquema y se comprobaron `/api/pagos/metodos`, la imagen JPEG del
   catálogo, el fallback de un SVG heredado con CSP y el `404` de un PDF
   inexistente.
-- **Neon (producción) aún no tenía aplicada esta migración al cerrar esta
-  iteración.** Se aplicará en el siguiente despliegue del backend; antes de
-  desplegar, tomar un respaldo. El procedimiento no borra datos.
+- **Neon (producción) aún no tenía aplicadas estas migraciones al cerrar esta
+  iteración.** `V1` y `V2` se aplicarán en el siguiente despliegue del backend;
+  antes de desplegar, tomar un respaldo. El procedimiento no borra datos.
+  Antes de aplicar el índice único de `pagos.codigo_operacion` conviene revisar
+  duplicados históricos.
 
 ### Rollback documentado
 
-Flyway Community no usa migraciones `undo`. Al ser `V1` la única migración, el
-rollback seguro consiste en **detener la aplicación, respaldar y restaurar**
-el estado anterior de la base (nunca ejecutar `flyway clean` sobre producción;
-`clean-disabled: true` está fijado en `dev` y `prod`):
+Flyway Community no usa migraciones `undo`. El rollback seguro consiste en
+**detener la aplicación, respaldar y restaurar** el estado anterior de la base
+(nunca ejecutar `flyway clean` sobre producción; `clean-disabled: true` está
+fijado en `dev` y `prod`):
 
 ```bash
 # Respaldo previo (antes de migrar o antes de revertir)
@@ -429,9 +458,9 @@ pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" backup_antes.dump
 ```
 
 Si el rollback se hace en local sobre una base de pruebas, puede recrearse la
-base y volver a aplicar `V1`; en producción, la restauración del respaldo es el
-procedimiento documentado. **Nunca** ejecutar un rollback con la aplicación en
-marcha.
+base y volver a aplicar `V1` y `V2`; en producción, la restauración del respaldo
+es el procedimiento documentado. **Nunca** ejecutar un rollback con la aplicación
+en marcha.
 
 ---
 
@@ -468,6 +497,17 @@ marcha.
   en solo lectura precio, stock y presentaciones.
 - **Login (BR-A03/A04/A14):** muestra intentos restantes en 401 y cuenta
   regresiva con botón bloqueado en 429.
+- **Registro neutro (H15):** muestra el mensaje genérico del backend y redirige
+  al login; ya no inicia sesión automáticamente.
+- **Cuentas bloqueadas (H12):** `/admin/bloqueados` lista, detalla y desbloquea
+  con motivo (solo ADMIN).
+- **DLQ (H12):** `/admin/dlq` lista los mensajes muertos y permite reprocesarlos
+  (solo ADMIN).
+- **404 real (H27):** página propia dentro del shell para rutas inexistentes.
+- **Carrito en móvil (H27):** el botón de contacto flotante se oculta en
+  `/carrito` para no tapar el subtotal a 375 px.
+- **Portada liviana (H26):** imagen optimizada a 1600×620 (≈337 KB) y eliminados
+  los PNG duplicados no usados.
 - **Pipes y modelos:** `estadoPago`, `modalidadPago`, `motivoRechazo` y
   `cuentaRegresiva`; DTOs alineados con el backend.
 
@@ -475,46 +515,50 @@ marcha.
 
 | Pantalla | Estado |
 |---|---|
-| Vista admin “Cuentas bloqueadas” | **Pendiente:** `AdminService` expone los métodos; faltan componente y ruta |
-| Vista admin “Monitoreo DLQ” | **Pendiente:** `AdminService` expone los métodos; faltan componente y ruta |
 | Páginas legales / RUC visible (libro de reclamaciones, privacidad, aviso de cuentas oficiales) | **Pendiente:** requieren textos y datos reales del titular; no se inventan |
+| Portada en WebP/AVIF | **Pendiente:** no había herramienta de conversión en el entorno; se dejó JPEG optimizado (1600×620, ~337 KB) |
+| Fotos propias de productos | **Pendiente:** se usa una ilustración genérica (`insumo-generico.svg`); las fotos reales deben aportarse |
 | Reembolso automático / integración bancaria real / envío real de correo | **Pendiente:** fuera del alcance del frontend; el backend registra estados y notas manuales |
 
 ---
 
 ## 8. Pruebas
 
-### Evidencia ejecutada (2026-12-21)
+### Evidencia ejecutada (2026-12-22)
 
-- **Unitarias: 69 pruebas en 13 clases, 0 fallos/errores** (ejecutadas con
-  Maven en una copia temporal del backend; la suite de integración con
-  Testcontainers no forma parte de este conteo):
+- **Unitarias: 89 pruebas en 18 clases, 0 fallos/errores** (`mvn test`; el
+  plugin surefire excluye expresamente las Testcontainers, que corren con
+  `mvn verify`):
 
   | Clase | Pruebas |
   |---|---|
   | `PagoValidatorTest` | 18 |
+  | `PedidoServiceImplTest` | 10 |
   | `LoginAttemptServiceTest` | 8 |
   | `ImagenStorageServiceTest` | 7 |
   | `ProductoServiceImplTest` | 6 |
   | `ProductoPresentacionTest` | 6 |
-  | `PedidoServiceImplTest` | 5 |
   | `CatalogoCampanaTest` | 4 |
   | `ChatbotServiceImplTest` | 4 |
+  | `AuthServiceImplTest` | 4 |
   | `DataSeederTest` | 3 |
   | `AdminServiceImplTest` | 3 |
+  | `ClientIpResolverTest` | 3 |
+  | `IpRateLimitServiceTest` | 3 |
+  | `EventosConsumerTest` | 3 |
   | `PresentacionesSeederTest` | 2 |
   | `ImagenControllerTest` | 2 |
+  | `GlobalExceptionHandlerTest` | 2 |
   | `ParametroManejoServiceImplTest` | 1 |
 
-- **Compilación/empaquetado:** `mvn -o -DskipTests test-compile` y
-  `mvn -q -o -DskipTests package` finalizaron correctamente.
-- **Arranque contra base migrada:** verificado contra PostgreSQL local
-  (`agro_flyway_test`) con Flyway + `ddl-auto: validate` y las respuestas HTTP
-  indicadas en §6. El servidor de prueba se detuvo al terminar.
-- **Migración `V1`:** validada en PostgreSQL local; el proceso de validación se
-  ejecutó dos veces y se confirmaron tablas, índices y triggers.
-- **Frontend:** `npm run build` (Angular 22) finalizó correctamente; bundle
-  inicial aproximado de 419 kB sin comprimir.
+- **Compilación/empaquetado:** `mvn -o -q test-compile` (incluye las clases de
+  integración) y `mvn -o -q -DskipTests package` finalizaron correctamente.
+- **Migraciones `V1` y `V2`:** `V1` se validó antes en PostgreSQL local; `V2`
+  se revisó contra los nombres reales de columnas de `V1` (este entorno no tiene
+  un PostgreSQL disponible para ejecutarla). **Ninguna se aplicó en Neon.**
+- **Frontend:** `npm run build` (Angular 22.3.4) finalizó correctamente; bundle
+  inicial aproximado de 426 kB sin comprimir. `npm audit` → **0 vulnerabilidades**
+  tras alinear Angular en 22.3.4 y `@angular/build` en 22.3.2.
 
 ### Integración (compila, no ejecutada en esta iteración)
 
@@ -568,7 +612,9 @@ agricultura/
       payment/     PagoValidator, PagoServiceImpl, providers
       qr/          QrPayloadBuilder, generador PNG
   src/main/resources/db/migration/V1__esquema_inicial.sql
-  src/test/java/...           13 clases unitarias + integración Testcontainers
+  src/main/resources/db/migration/V2__checks_integridad.sql
+  src/main/resources/static/img/productos/insumo-generico.svg
+  src/test/java/...           18 clases unitarias + integración Testcontainers
 frontend/src/app/...         Angular 22 standalone
 Documentacion/               Diseño funcional, UX/UI y dominio
 render.yaml                  Blueprint Render (API Docker + web estático)

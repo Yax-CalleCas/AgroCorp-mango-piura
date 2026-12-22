@@ -1,7 +1,5 @@
 package com.mango.agricultura.controller;
 
-import com.mango.agricultura.dto.PagoDto;
-import com.mango.agricultura.dto.PagoRequestDto;
 import com.mango.agricultura.dto.PedidoDto;
 import com.mango.agricultura.dto.PedidoRequestDto;
 import com.mango.agricultura.service.PedidoService;
@@ -52,19 +50,5 @@ public class PedidoController {
     public ResponseEntity<PedidoDto> cambiarEstado(@PathVariable Integer id,
                                                    @RequestParam String estado) {
         return ResponseEntity.ok(pedidoService.cambiarEstado(id, estado));
-    }
-
-    /** Registra la intención de pago del pedido. */
-    @PostMapping("/{id}/pago")
-    public ResponseEntity<PagoDto> registrarPago(@PathVariable Integer id,
-                                                 @Valid @RequestBody PagoRequestDto request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(pedidoService.registrarPago(id, request));
-    }
-
-    /** Confirma el pago y marca el pedido como PAGADO. */
-    @PatchMapping("/{id}/pago/confirmar")
-    public ResponseEntity<PagoDto> confirmarPago(@PathVariable Integer id,
-                                                 @RequestParam(required = false) String codigoOperacion) {
-        return ResponseEntity.ok(pedidoService.confirmarPago(id, codigoOperacion));
     }
 }

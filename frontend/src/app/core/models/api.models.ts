@@ -133,6 +133,11 @@ export interface AuthResponse {
   usuario: UsuarioResponse;
 }
 
+/** H15: respuesta neutra del registro (sin token ni datos de usuario). */
+export interface RegistroResponse {
+  mensaje: string;
+}
+
 /** Añadido: estado de bloqueo progresivo (BR-A13). */
 export interface BloqueoCuenta {
   usuarioId: number;
@@ -429,8 +434,8 @@ export interface Pedido {
 export interface ItemPedidoRequest {
   productoId: number;
   cantidad: number;
-  /** Presentación elegida; null usa la heredada del producto. */
-  presentacionId?: number | null;
+  /** H01: obligatoria; el precio sale siempre de la presentación elegida. */
+  presentacionId: number;
 }
 
 export interface PedidoRequest {
@@ -449,12 +454,6 @@ export interface PedidoRequest {
  * @deprecated el nuevo flujo usa POST /pago/intencion sin monto.
  * Se conserva para el wrapper legacy del backend.
  */
-export interface PagoRequest {
-  metodoPago: string;
-  monto: number;
-  codigoOperacion?: string;
-}
-
 export interface QrPago {
   imagenBase64: string;
   payload: string;

@@ -612,9 +612,12 @@ export class RegisterPage {
     this.cargando.set(true);
 
     this.auth.registrar({ nombre, email, password, telefono: telefono || undefined }).subscribe({
-      next: () => {
-        this.notify.exito('Cuenta creada. ¡Bienvenido a AgroCorp!');
-        void this.router.navigate(['/']);
+      next: (respuesta) => {
+        this.cargando.set(false);
+        this.notify.exito(
+          respuesta.mensaje ?? 'Registro recibido. Si los datos son válidos, podrás iniciar sesión.',
+        );
+        void this.router.navigate(['/auth/login']);
       },
       error: (err: { error?: { message?: string } }) => {
         this.cargando.set(false);

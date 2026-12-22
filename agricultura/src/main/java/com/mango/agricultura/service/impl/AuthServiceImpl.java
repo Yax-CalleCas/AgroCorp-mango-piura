@@ -4,6 +4,7 @@ import com.mango.agricultura.config.AuthProperties;
 import com.mango.agricultura.dto.AuthResponseDto;
 import com.mango.agricultura.dto.LoginRequestDto;
 import com.mango.agricultura.dto.RegisterRequestDto;
+import com.mango.agricultura.dto.RegistroResponseDto;
 import com.mango.agricultura.dto.UsuarioResponseDto;
 import com.mango.agricultura.exception.BusinessException;
 import com.mango.agricultura.exception.CuentaBloqueadaException;
@@ -16,6 +17,8 @@ import com.mango.agricultura.security.JwtTokenProvider;
 import com.mango.agricultura.security.SecurityUtils;
 import com.mango.agricultura.security.UsuarioPrincipal;
 import com.mango.agricultura.service.AuthService;
+import com.mango.agricultura.service.auth.ClientIpResolver;
+import com.mango.agricultura.service.auth.EmailHash;
 import com.mango.agricultura.service.auth.IpRateLimitService;
 import com.mango.agricultura.service.auth.LoginAttemptService;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,9 @@ import java.util.Optional;
  * status (401), el MISMO cuerpo y un tiempo similar (BCrypt contra un hash
  * dummy cuando el usuario no existe). Nunca se revela "el correo no está
  * registrado".
+ *
+ * H15: el registro responde siempre igual (201 + mensaje genérico) y ya no
+ * inicia sesión automáticamente.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,6 +48,8 @@ public class AuthServiceImpl implements AuthService {
 
     private static final String ROL_CLIENTE = "CLIENTE";
     private static final String MENSAJE_CREDENCIALES = "Correo o contraseña incorrectos";
+    private static final String MENSAJE_REGISTRO =
+            "Registro recibido. Si los datos son válidos, podrás iniciar sesión.";
 
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
@@ -54,21 +62,24 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public AuthResponseDto registrar(RegisterRequestDto request) {
+    public RegistroResponseDto registrar(RegisterRequestDto request) {
         String email = request.getEmail().trim().toLowerCase();
 
-        // BR-A16: rate limit de registro por IP.
-        String ip = ipActual();
+        // BR-A16: rate limit de registro por IP (tabla intento_registro, H16).
+        String ip = ClientIpResolver.actual();
         if (!ipRateLimitService.registroPermitido(ip)) {
+            ipRateLimitService.registrarRegistro(ip, false, "LIMITE_IP");
             throw CuentaBloqueadaException.porIp(
                     authProperties.getIpBloqueoMinutos() * 60);
         }
 
+        // H15: el hash se calcula en AMBAS ramas para no filtrar por tiempo si
+        // el correo ya existe. La respuesta es idéntica en todos los casos.
+        String hash = passwordEncoder.encode(request.getPassword());
+
         if (usuarioRepository.existsByEmailIgnoreCase(email)) {
-            // Mensaje genérico para no enumerar cuentas desde el registro.
-            throw new BusinessException(
-                    "No se pudo completar el registro con los datos proporcionados",
-                    HttpStatus.CONFLICT, "REGISTRO_NO_DISPONIBLE");
+            ipRateLimitService.registrarRegistro(ip, false, "EMAIL_EXISTENTE");
+            return new RegistroResponseDto(MENSAJE_REGISTRO);
         }
 
         Rol rol = rolRepository.findByNombreIgnoreCase(ROL_CLIENTE)
@@ -78,7 +89,7 @@ public class AuthServiceImpl implements AuthService {
         Usuario usuario = Usuario.builder()
                 .nombre(request.getNombre().trim())
                 .email(email)
-                .password(passwordEncoder.encode(request.getPassword()))
+                .password(hash)
                 .telefono(request.getTelefono())
                 .imagenPerfil(request.getImagenPerfil())
                 .activo(true)
@@ -87,14 +98,10 @@ public class AuthServiceImpl implements AuthService {
                 .nivelBloqueo((short) 0)
                 .build();
 
-        Usuario guardado = usuarioRepository.save(usuario);
-        String token = jwtTokenProvider.generarToken(new UsuarioPrincipal(guardado));
+        usuarioRepository.save(usuario);
+        ipRateLimitService.registrarRegistro(ip, true, "REGISTRO_OK");
 
-        return AuthResponseDto.builder()
-                .accessToken(token)
-                .tokenType("Bearer")
-                .usuario(usuarioMapper.toDto(guardado))
-                .build();
+        return new RegistroResponseDto(MENSAJE_REGISTRO);
     }
 
     /**
@@ -113,8 +120,9 @@ public class AuthServiceImpl implements AuthService {
             CuentaBloqueadaException.class})
     public AuthResponseDto login(LoginRequestDto request) {
         String email = request.getEmail().trim().toLowerCase();
-        String ip = ipActual();
+        String ip = ClientIpResolver.actual();
         String userAgent = userAgentActual();
+        String emailHash = EmailHash.de(email);
 
         // BR-A10: throttling por IP antes de tocar la cuenta.
         long bloqueoIp = ipRateLimitService.segundosBloqueo(ip);
@@ -127,10 +135,10 @@ public class AuthServiceImpl implements AuthService {
         if (encontrado.isEmpty()) {
             // BR-A08: gastar el mismo tiempo que un BCrypt real.
             passwordEncoder.matches(request.getPassword(), authProperties.getDummyHash());
-            ipRateLimitService.registrar(com.mango.agricultura.service.auth.EmailHash.de(email),
-                    ip, userAgent, false, "USUARIO_INEXISTENTE");
-            throw new BusinessException(MENSAJE_CREDENCIALES, HttpStatus.UNAUTHORIZED,
-                    "CREDENCIALES_INVALIDAS");
+            long fallosPrevios = ipRateLimitService.fallosPorEmail(emailHash);
+            // H14: transacción independiente; persiste aunque el login haga rollback.
+            ipRateLimitService.registrar(emailHash, ip, userAgent, false, "USUARIO_INEXISTENTE");
+            throw credencialesInvalidas(fallosPrevios);
         }
 
         Usuario usuario = encontrado.get();
@@ -139,15 +147,13 @@ public class AuthServiceImpl implements AuthService {
         loginAttemptService.validarNoBloqueado(usuario);
 
         if (!Boolean.TRUE.equals(usuario.getActivo())) {
-            ipRateLimitService.registrar(com.mango.agricultura.service.auth.EmailHash.de(email),
-                    ip, userAgent, false, "CUENTA_INACTIVA");
-            throw new BusinessException(MENSAJE_CREDENCIALES, HttpStatus.UNAUTHORIZED,
-                    "CREDENCIALES_INVALIDAS");
+            long fallosPrevios = ipRateLimitService.fallosPorEmail(emailHash);
+            ipRateLimitService.registrar(emailHash, ip, userAgent, false, "CUENTA_INACTIVA");
+            throw credencialesInvalidas(fallosPrevios);
         }
 
         if (!passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
-            ipRateLimitService.registrar(com.mango.agricultura.service.auth.EmailHash.de(email),
-                    ip, userAgent, false, "PASSWORD_INCORRECTO");
+            ipRateLimitService.registrar(emailHash, ip, userAgent, false, "PASSWORD_INCORRECTO");
             // Lanza 401 con intentosRestantes o 429 si es el tercer fallo.
             int restantes = loginAttemptService.registrarFallo(usuario, ip, userAgent);
             throw new CredencialesInvalidasException(MENSAJE_CREDENCIALES, restantes);
@@ -155,8 +161,7 @@ public class AuthServiceImpl implements AuthService {
 
         // BR-A07: login correcto sin bloqueo activo resetea contador y nivel.
         loginAttemptService.registrarExito(usuario);
-        ipRateLimitService.registrar(com.mango.agricultura.service.auth.EmailHash.de(email),
-                ip, userAgent, true, "LOGIN_OK");
+        ipRateLimitService.registrar(emailHash, ip, userAgent, true, "LOGIN_OK");
 
         UsuarioPrincipal principal = new UsuarioPrincipal(usuario);
 
@@ -181,17 +186,17 @@ public class AuthServiceImpl implements AuthService {
         return usuarioMapper.toDto(usuario);
     }
 
-    private String ipActual() {
-        var attrs = org.springframework.web.context.request.RequestContextHolder
-                .getRequestAttributes();
-        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes servlet) {
-            String forwarded = servlet.getRequest().getHeader("X-Forwarded-For");
-            if (forwarded != null && !forwarded.isBlank()) {
-                return forwarded.split(",")[0].trim();
-            }
-            return servlet.getRequest().getRemoteAddr();
-        }
-        return null;
+    /**
+     * H15: mismo 401 y mismo campo {@code intentosRestantes} que un fallo de
+     * contraseña. El valor se deriva de los fallos del correo en la ventana.
+     *
+     * Límite residual documentado: una cuenta inexistente nunca llega a 429
+     * (no hay fila de usuario que bloquear); su 401 siempre trae un número.
+     */
+    private CredencialesInvalidasException credencialesInvalidas(long fallosPrevios) {
+        int maximo = Math.max(1, authProperties.getMaxIntentos());
+        int restantes = (int) Math.max(0, maximo - (fallosPrevios + 1));
+        return new CredencialesInvalidasException(MENSAJE_CREDENCIALES, restantes);
     }
 
     private String userAgentActual() {

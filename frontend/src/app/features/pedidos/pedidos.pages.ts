@@ -598,12 +598,27 @@ export class CarritoPage implements OnInit {
 
     const modo = this.modoEntrega();
     const tipo = this.tipoComprobante();
+    const items = this.carrito.lineas().flatMap((linea) =>
+      linea.presentacionId == null
+        ? []
+        : [
+            {
+              productoId: linea.productoId,
+              cantidad: linea.cantidad,
+              presentacionId: linea.presentacionId,
+            },
+          ],
+    );
+
+    if (items.length === 0) {
+      this.errorCheckout.set(
+        'Actualiza el carrito: cada producto necesita una presentación vigente.',
+      );
+      return;
+    }
+
     const request: PedidoRequest = {
-      items: this.carrito.lineas().map((linea) => ({
-        productoId: linea.productoId,
-        cantidad: linea.cantidad,
-        presentacionId: linea.presentacionId,
-      })),
+      items,
       modoEntrega: modo,
       direccionEntrega: modo === 'ENVIO' ? this.direccionEntrega().trim() : undefined,
       tipoComprobante: tipo,

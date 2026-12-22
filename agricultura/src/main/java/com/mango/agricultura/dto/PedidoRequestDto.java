@@ -1,5 +1,6 @@
 package com.mango.agricultura.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +25,7 @@ public class PedidoRequestDto {
     private Integer clienteId;
 
     @NotEmpty(message = "El pedido debe contener al menos un producto químico")
+    @Valid
     private List<ItemPedidoRequestDto> items;
 
     // --- N10: datos de entrega y comprobante ---
@@ -59,14 +61,10 @@ public class PedidoRequestDto {
 
         /**
          * Presentación comercial elegida (Saco 50 kg, Frasco 250 ml...).
-         * Si es null se usa la presentación heredada del producto.
+         * Obligatoria: el precio SIEMPRE sale de la presentación, nunca del
+         * precio heredado del producto (H01).
          */
+        @NotNull(message = "Debes elegir una presentación del producto")
         private Integer presentacionId;
-
-        /** Constructor heredado (sin presentación) para pedidos y pruebas previas. */
-        public ItemPedidoRequestDto(Integer productoId, Integer cantidad) {
-            this.productoId = productoId;
-            this.cantidad = cantidad;
-        }
     }
 }

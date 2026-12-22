@@ -3,6 +3,7 @@ package com.mango.agricultura.service;
 import com.mango.agricultura.dto.AuthResponseDto;
 import com.mango.agricultura.dto.LoginRequestDto;
 import com.mango.agricultura.dto.RegisterRequestDto;
+import com.mango.agricultura.dto.RegistroResponseDto;
 import com.mango.agricultura.dto.UsuarioResponseDto;
 
 /**
@@ -10,7 +11,7 @@ import com.mango.agricultura.dto.UsuarioResponseDto;
  */
 public interface AuthService {
 
-    AuthResponseDto registrar(RegisterRequestDto request);
+    RegistroResponseDto registrar(RegisterRequestDto request);
 
     AuthResponseDto login(LoginRequestDto request);
 

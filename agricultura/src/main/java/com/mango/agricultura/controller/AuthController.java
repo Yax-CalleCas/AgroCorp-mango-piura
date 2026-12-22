@@ -3,6 +3,7 @@ package com.mango.agricultura.controller;
 import com.mango.agricultura.dto.AuthResponseDto;
 import com.mango.agricultura.dto.LoginRequestDto;
 import com.mango.agricultura.dto.RegisterRequestDto;
+import com.mango.agricultura.dto.RegistroResponseDto;
 import com.mango.agricultura.dto.UsuarioResponseDto;
 import com.mango.agricultura.service.AuthService;
 import jakarta.validation.Valid;
@@ -25,9 +26,13 @@ public class AuthController {
 
     private final AuthService authService;
 
-    /** Registra un cliente nuevo y devuelve el token listo para usar. */
+    /**
+     * Registra un cliente nuevo. H15: la respuesta es neutra e idéntica exista
+     * o no el correo; el registro ya no devuelve token (no hay auto-login).
+     */
     @PostMapping("/register")
-    public ResponseEntity<AuthResponseDto> registrar(@Valid @RequestBody RegisterRequestDto request) {
+    public ResponseEntity<RegistroResponseDto> registrar(
+            @Valid @RequestBody RegisterRequestDto request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.registrar(request));
     }
 

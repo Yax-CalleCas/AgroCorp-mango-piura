@@ -20,7 +20,9 @@ COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
 
 COPY src ./src
-RUN mvn -B -DskipTests package
+# H25: la imagen ejecuta las pruebas unitarias (surefire excluye las
+# Testcontainers, que no pueden correr dentro del build de Docker).
+RUN mvn -B package
 
 # ---------------------------------------------------------------------------
 FROM eclipse-temurin:25-jre
@@ -28,8 +30,9 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /build/target/*.jar app.jar
 
-# Render inyecta PORT; Spring lee SERVER_PORT.
+# H30: hora de Perú también dentro de la JVM.
 ENV SERVER_PORT=8080
+ENV TZ=America/Lima
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=America/Lima", "-XX:MaxRAMPercentage=70", "-jar", "/app/app.jar"]

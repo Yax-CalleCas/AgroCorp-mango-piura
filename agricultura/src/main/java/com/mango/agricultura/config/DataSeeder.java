@@ -215,43 +215,43 @@ public class DataSeeder implements CommandLineRunner {
         productos.add(producto("Mancozeb 80 WP", "FUNGICIDA", "FUNGICIDA", "Mancozeb 80%",
                 "Saco 1 kg", "KG", "2.5 g/L de agua", "ENERGIA_BALANCE",
                 "Fungicida preventivo de amplio uso en campos de mango en Piura para el control de antracnosis.",
-                "45.90", "120", "1", IMG + "/productos/mancozeb.jpg",
+                "45.90", "120", "1", IMG + "/productos/insumo-generico.svg",
                 List.of(antracnosis), List.of(brotacionKent, cuajadoKent)));
 
         productos.add(producto("Azufre micronizado", "FUNGICIDA", "FUNGICIDA", "Azufre 80%",
                 "Saco 25 kg", "KG", "3.0 g/L de agua", "ENERGIA_BALANCE",
                 "Control efectivo contra oídio y ácaros en condiciones de clima seco y cálido costeño.",
-                "28.00", "85", "25", IMG + "/productos/azufre.jpg",
+                "28.00", "85", "25", IMG + "/productos/insumo-generico.svg",
                 List.of(oidio), List.of(desarrolloKent)));
 
         productos.add(producto("Lambdacialotrina 10 EC", "INSECTICIDA", "INSECTICIDA",
                 "Lambdacialotrina 10%", "Bidón 1 L", "L", "1.0 mL/L de agua", "ESTRES_NECESARIO",
                 "Insecticida de contacto e ingestión para el manejo integrado de mosca de la fruta y trips.",
-                "62.50", "60", "1", IMG + "/productos/lambdacialotrina.jpg",
+                "62.50", "60", "1", IMG + "/productos/insumo-generico.svg",
                 List.of(mosca, trips), List.of(floracionKent)));
 
         productos.add(producto("Nitrato de potasio", "FERTILIZANTE", "POTASICO", "N 13% - K2O 46%",
                 "Saco 25 kg", "KG", "5 kg/ha por aplicación", "ENERGIA_BALANCE",
                 "Nutriente clave en los fundos de Piura para maximizar el calibre, consistencia y grados Brix del mango Kent.",
-                "120.00", "45", "25", IMG + "/productos/nitrato-potasio.jpg",
+                "120.00", "45", "25", IMG + "/productos/insumo-generico.svg",
                 List.of(), List.of(cuajadoKent, desarrolloKent, maduracionKent)));
 
         productos.add(producto("Urea agrícola 46%", "FERTILIZANTE", "NITROGENADO", "N 46%",
                 "Saco 50 kg", "KG", "3 kg/ha en brotación", "ENERGIA_BALANCE",
                 "Fuente nitrogenada para estimular la recuperación rápida y el crecimiento vegetativo post-cosecha.",
-                "95.00", "8", "50", IMG + "/productos/urea.jpg",
+                "95.00", "8", "50", IMG + "/productos/insumo-generico.svg",
                 List.of(), List.of(brotacionKent)));
 
         productos.add(producto("Boro foliar 15%", "FERTILIZANTE", "FOLIAR", "B 15%",
                 "Bidón 1 L", "L", "1.5 mL/L de agua", "ESTRES_NECESARIO",
                 "Corrector nutricional indispensable durante la pre-floración y floración en valles norteños.",
-                "38.50", "30", "1", IMG + "/productos/boro-foliar.jpg",
+                "38.50", "30", "1", IMG + "/productos/insumo-generico.svg",
                 List.of(carenciaBoro), List.of(floracionKent, cuajadoKent)));
 
         productos.add(producto("Fosfato diamónico DAP", "FERTILIZANTE", "FOSFORADO",
                 "N 18% - P2O5 46%", "Saco 50 kg", "KG", "2 kg/ha", "ENERGIA_BALANCE",
                 "Aporte de fósforo altamente asimilable para el desarrollo radicular y estímulo floral.",
-                "140.00", "25", "50", IMG + "/productos/dap.jpg",
+                "140.00", "25", "50", IMG + "/productos/insumo-generico.svg",
                 List.of(), List.of(floracionKent)));
 
         productoRepository.saveAll(productos);

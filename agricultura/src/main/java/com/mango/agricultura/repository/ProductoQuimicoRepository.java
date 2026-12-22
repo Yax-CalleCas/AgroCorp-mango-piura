@@ -69,6 +69,14 @@ public interface ProductoQuimicoRepository extends JpaRepository<ProductoQuimico
     @Query("SELECT p FROM ProductoQuimico p WHERE p.id = :id")
     Optional<ProductoQuimico> findByIdForUpdate(@Param("id") Integer id);
 
+    /** Producto con sus presentaciones precargadas (evita LazyInitialization fuera de sesión). */
+    @Query("""
+            SELECT DISTINCT p FROM ProductoQuimico p
+            LEFT JOIN FETCH p.presentaciones
+            WHERE p.id = :id
+            """)
+    Optional<ProductoQuimico> findByIdConPresentaciones(@Param("id") Integer id);
+
     @Query("SELECT p FROM ProductoQuimico p WHERE p.activo = true AND p.stock <= :stock")
     List<ProductoQuimico> findByStockLessThanEqual(@Param("stock") BigDecimal stock);
 

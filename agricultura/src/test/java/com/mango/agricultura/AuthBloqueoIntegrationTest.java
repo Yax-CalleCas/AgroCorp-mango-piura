@@ -148,6 +148,27 @@ class AuthBloqueoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("H14: un login con correo inexistente deja fila en intento_login tras el 401")
+    void loginInexistentePersisteAuditoria() {
+        String email = "no-existe-" + System.nanoTime() + "@test.com";
+        String hash = com.mango.agricultura.service.auth.EmailHash.de(email);
+        LocalDateTime desde = LocalDateTime.now().minusMinutes(5);
+
+        long antes = intentoLoginRepository
+                .countByEmailHashAndExitoFalseAndCreadoEnAfter(hash, desde);
+
+        assertThatThrownBy(() -> authService.login(LoginRequestDto.builder()
+                .email(email).password("mala").build()))
+                .isInstanceOf(BusinessException.class);
+
+        // La transacción del login hizo rollback del 401, pero la auditoría se
+        // guardó en REQUIRES_NEW.
+        long despues = intentoLoginRepository
+                .countByEmailHashAndExitoFalseAndCreadoEnAfter(hash, desde);
+        assertThat(despues).isEqualTo(antes + 1);
+    }
+
+    @Test
     @DisplayName("BR-A09: 10 intentos concurrentes mantienen el contador íntegro")
     void concurrenciaNoCorrompeContador() throws Exception {
         int hilos = 10;

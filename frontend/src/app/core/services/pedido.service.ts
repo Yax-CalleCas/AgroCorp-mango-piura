@@ -11,7 +11,6 @@ import {
   PagoConfirmarRequest,
   PagoIntencionRequest,
   PagoIntencionResponse,
-  PagoRequest,
   Pedido,
   PedidoRequest,
   RechazarPagoRequest,
@@ -68,24 +67,6 @@ export class PedidoService {
   /** Declara el pago. El backend decide: EN_VERIFICACION, COMPLETADO o 409. */
   confirmarDeclaracion(id: number, request: PagoConfirmarRequest): Observable<Pago> {
     return this.http.post<Pago>(`${this.base}/${id}/pago/confirmar`, request);
-  }
-
-  // ------------------------------------------------------------------
-  // Wrappers legacy (@Deprecated en backend)
-  // ------------------------------------------------------------------
-
-  /** @deprecated usar crearIntencion. */
-  registrarPago(id: number, request: PagoRequest): Observable<Pago> {
-    return this.http.post<Pago>(`${this.base}/${id}/pago`, request);
-  }
-
-  /** @deprecated usar confirmarDeclaracion. */
-  confirmarPago(id: number, codigoOperacion?: string): Observable<Pago> {
-    let params = new HttpParams();
-    if (codigoOperacion) {
-      params = params.set('codigoOperacion', codigoOperacion);
-    }
-    return this.http.patch<Pago>(`${this.base}/${id}/pago/confirmar`, null, { params });
   }
 
   // ------------------------------------------------------------------

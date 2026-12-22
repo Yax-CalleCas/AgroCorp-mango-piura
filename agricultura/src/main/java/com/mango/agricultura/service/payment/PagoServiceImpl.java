@@ -8,7 +8,6 @@ import com.mango.agricultura.dto.PagoConfirmarRequestDto;
 import com.mango.agricultura.dto.PagoDto;
 import com.mango.agricultura.dto.PagoIntencionRequestDto;
 import com.mango.agricultura.dto.PagoIntencionResponseDto;
-import com.mango.agricultura.dto.PagoRequestDto;
 import com.mango.agricultura.dto.RechazarPagoRequestDto;
 import com.mango.agricultura.exception.BusinessException;
 import com.mango.agricultura.exception.PagoRechazadoException;
@@ -324,7 +323,9 @@ public class PagoServiceImpl implements PagoService {
     @Override
     @Transactional(readOnly = true)
     public PagoDto obtenerEstado(Integer pedidoId) {
-        Pedido pedido = pedidoRepository.findByIdConPagos(pedidoId)
+        // H08: se evita el fetch simultáneo de dos bolsas; los pagos del
+        // historial se consultan aparte más abajo.
+        Pedido pedido = pedidoRepository.findByIdConDetalles(pedidoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido", pedidoId));
         validarPropietario(pedido);
 
@@ -701,59 +702,6 @@ public class PagoServiceImpl implements PagoService {
 
         eventoService.registrar(pago, estado, EstadoPago.RECHAZADO, monto,
                 MotivoRechazo.ORDEN_INVALIDA, contextoFactory.actual());
-    }
-
-    // ==================================================================
-    // 8. Wrappers @Deprecated
-    // ==================================================================
-
-    @Override
-    @Deprecated(since = "2026-11", forRemoval = false)
-    @Transactional
-    public PagoDto crearIntencionLegacy(Integer pedidoId, PagoRequestDto request) {
-        // Un ADMIN puede registrar el pago a nombre del cliente; un CLIENTE solo el suyo.
-        Pedido pedido = pedidoRepository.findById(pedidoId)
-                .orElseThrow(() -> new ResourceNotFoundException("Pedido", pedidoId));
-        validarPropietario(pedido);
-
-        PagoIntencionRequestDto nuevo = PagoIntencionRequestDto.builder()
-                .modalidadPago(traducirMetodoLegacy(request.getMetodoPago()))
-                .build();
-
-        PagoIntencionResponseDto respuesta = crearIntencion(pedidoId, nuevo);
-        return pedidoMapper.toDto(pagoRepository.findById(respuesta.getPagoId()).orElseThrow());
-    }
-
-    @Override
-    @Deprecated(since = "2026-11", forRemoval = false)
-    @Transactional
-    public PagoDto confirmarLegacy(Integer pedidoId, String codigoOperacion) {
-        requireRolAdminOCajero();
-
-        Pago pago = pagoRepository.findActivoPorPedidoForUpdate(pedidoId)
-                .orElseThrow(() -> new ResourceNotFoundException("Pago del pedido", pedidoId));
-
-        AprobarPagoRequestDto request = AprobarPagoRequestDto.builder()
-                .codigoOperacion(codigoOperacion != null ? codigoOperacion : pago.getCodigoOperacion())
-                .montoRecibido(pago.getMontoEsperado())
-                .build();
-
-        return aprobar(pago.getId(), request);
-    }
-
-    private String traducirMetodoLegacy(String metodo) {
-        if (metodo == null) {
-            throw new BusinessException("El método de pago es obligatorio",
-                    HttpStatus.BAD_REQUEST, "MODALIDAD_INVALIDA");
-        }
-        return switch (metodo.trim().toUpperCase(Locale.ROOT)) {
-            case "PAGO_EFECTIVO", "EFECTIVO", "PAGO_EN_TIENDA" -> ModalidadPago.PAGO_EN_TIENDA;
-            case "YAPE", "PLIN", "TRANSFERENCIA", "TARJETA", "TRANSFERENCIA_QR" ->
-                    ModalidadPago.TRANSFERENCIA_QR;
-            default -> throw new BusinessException(
-                    "Método de pago no admitido. Usa TRANSFERENCIA_QR o PAGO_EN_TIENDA.",
-                    HttpStatus.BAD_REQUEST, "MODALIDAD_INVALIDA");
-        };
     }
 
     // ==================================================================

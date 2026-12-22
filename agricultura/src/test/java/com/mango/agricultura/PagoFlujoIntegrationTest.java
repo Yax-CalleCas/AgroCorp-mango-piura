@@ -170,6 +170,24 @@ class PagoFlujoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("H08: el detalle con pagos no lanza MultipleBagFetchException")
+    void detalleConPagosNoFalla() {
+        var producto = crearProducto("40");
+        var pedido = crearPedido(producto.getId(), 1);
+
+        pagoService.crearIntencion(pedido.getId(),
+                PagoIntencionRequestDto.builder().modalidadPago("TRANSFERENCIA_QR").build());
+
+        // Antes: JOIN FETCH de detalles + pagos → HibernateException.
+        var estado = pagoService.obtenerEstado(pedido.getId());
+        assertThat(estado).isNotNull();
+
+        var detalle = pedidoService.obtenerPorId(pedido.getId());
+        assertThat(detalle.getDetalles()).isNotEmpty();
+        assertThat(detalle.getPago()).isNotNull();
+    }
+
+    @Test
     @DisplayName("Modalidad no permitida → 400 MODALIDAD_INVALIDA")
     void modalidadInvalida() {
         var producto = crearProducto("30");
@@ -183,24 +201,42 @@ class PagoFlujoIntegrationTest extends AbstractIntegrationTest {
     // ------------------------------------------------------------------
 
     private com.mango.agricultura.model.ProductoQuimico crearProducto(String stock) {
-        return productoRepository.save(com.mango.agricultura.model.ProductoQuimico.builder()
-                .nombre("Insumo IT " + System.nanoTime())
-                .tipo("FUNGICIDA")
-                .categoria("FUNGICIDA")
-                .unidadMedida("KG")
+        com.mango.agricultura.model.ProductoQuimico producto =
+                com.mango.agricultura.model.ProductoQuimico.builder()
+                        .nombre("Insumo IT " + System.nanoTime())
+                        .tipo("FUNGICIDA")
+                        .categoria("FUNGICIDA")
+                        .unidadMedida("KG")
+                        .precio(new BigDecimal("100.00"))
+                        .stock(new BigDecimal(stock))
+                        .unidadesPorPresentacion(BigDecimal.ONE)
+                        .activo(true)
+                        .presentaciones(new java.util.ArrayList<>())
+                        .build();
+
+        // H01: el pedido exige una presentación con precio propio.
+        producto.getPresentaciones().add(com.mango.agricultura.model.ProductoPresentacion.builder()
+                .producto(producto)
+                .nombre("Unidad")
+                .factorBase(BigDecimal.ONE)
                 .precio(new BigDecimal("100.00"))
-                .stock(new BigDecimal(stock))
-                .unidadesPorPresentacion(BigDecimal.ONE)
                 .activo(true)
                 .build());
+
+        return productoRepository.save(producto);
     }
 
     private com.mango.agricultura.dto.PedidoDto crearPedido(Integer productoId, int cantidad) {
+        com.mango.agricultura.model.ProductoQuimico producto =
+                productoRepository.findByIdConPresentaciones(productoId).orElseThrow();
+        Integer presentacionId = producto.getPresentaciones().get(0).getId();
+
         return pedidoService.registrar(PedidoRequestDto.builder()
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(productoId, cantidad)))
+                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(
+                        productoId, cantidad, presentacionId)))
                 .build());
     }
 

@@ -276,16 +276,29 @@ class PagoCriticoIntegrationTest extends AbstractIntegrationTest {
     // ------------------------------------------------------------------
 
     private com.mango.agricultura.model.ProductoQuimico producto(String stock) {
-        return productoRepository.save(com.mango.agricultura.model.ProductoQuimico.builder()
-                .nombre("Insumo Critico " + System.nanoTime())
-                .categoria("FUNGICIDA")
-                .tipo("FUNGICIDA")
-                .unidadMedida("KG")
+        com.mango.agricultura.model.ProductoQuimico producto =
+                com.mango.agricultura.model.ProductoQuimico.builder()
+                        .nombre("Insumo Critico " + System.nanoTime())
+                        .categoria("FUNGICIDA")
+                        .tipo("FUNGICIDA")
+                        .unidadMedida("KG")
+                        .precio(new BigDecimal("100.00"))
+                        .stock(new BigDecimal(stock))
+                        .unidadesPorPresentacion(new BigDecimal("25"))
+                        .activo(true)
+                        .presentaciones(new java.util.ArrayList<>())
+                        .build();
+
+        // H01: todo pedido exige una presentación con su propio precio.
+        producto.getPresentaciones().add(com.mango.agricultura.model.ProductoPresentacion.builder()
+                .producto(producto)
+                .nombre("Saco 25 kg")
+                .factorBase(new BigDecimal("25"))
                 .precio(new BigDecimal("100.00"))
-                .stock(new BigDecimal(stock))
-                .unidadesPorPresentacion(new BigDecimal("25"))
                 .activo(true)
                 .build());
+
+        return productoRepository.save(producto);
     }
 
     private com.mango.agricultura.dto.PedidoDto pedido(Integer productoId) {
@@ -293,11 +306,16 @@ class PagoCriticoIntegrationTest extends AbstractIntegrationTest {
     }
 
     private com.mango.agricultura.dto.PedidoDto pedido(Integer productoId, int cantidad) {
+        com.mango.agricultura.model.ProductoQuimico producto =
+                productoRepository.findByIdConPresentaciones(productoId).orElseThrow();
+        Integer presentacionId = producto.getPresentaciones().get(0).getId();
+
         return pedidoService.registrar(PedidoRequestDto.builder()
                 .modoEntrega("RECOJO")
                 .tipoComprobante("BOLETA")
                 .documentoReceptor("12345678")
-                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(productoId, cantidad)))
+                .items(List.of(new PedidoRequestDto.ItemPedidoRequestDto(
+                        productoId, cantidad, presentacionId)))
                 .build());
     }
 

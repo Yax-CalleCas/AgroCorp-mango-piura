@@ -236,7 +236,7 @@ import { ModalComponent } from '../../shared/ui/modal.component';
                       Pasar a {{ siguienteEstado | estadoPedido }}
                     </button>
                   }
-                  @if (pedido.estadoPedido !== 'ENTREGADO' && pedido.estadoPedido !== 'CANCELADO') {
+                  @if (puedeCancelar(pedido.estadoPedido)) {
                     <button type="button" class="btn-ghost btn-sm !text-danger-700 hover:!bg-danger-50" (click)="cancelar(pedido)">
                       <app-icon name="x" [tamano]="13" />
                       Cancelar
@@ -308,6 +308,14 @@ export class AdminPedidosPage implements OnInit {
       ENVIADO: 'ENTREGADO',
     };
     return mapa[estado] ?? null;
+  }
+
+  /**
+   * H27: el backend solo permite cancelar desde PENDIENTE, PAGADO o
+   * EN_PROCESO. Un pedido ENVIADO ya salió del almacén.
+   */
+  puedeCancelar(estado: EstadoPedido): boolean {
+    return estado === 'PENDIENTE' || estado === 'PAGADO' || estado === 'EN_PROCESO';
   }
 
   /** S4: los pagos ya no se confirman por el flujo legacy; se derivan a Caja o Pagos. */

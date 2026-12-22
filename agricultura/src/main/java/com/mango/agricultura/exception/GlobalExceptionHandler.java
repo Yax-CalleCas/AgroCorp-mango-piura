@@ -175,10 +175,32 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponseDto> handleIntegrity(DataIntegrityViolationException ex,
                                                             HttpServletRequest request) {
+        String causa = ex.getMostSpecificCause().getMessage();
         log.warn("Violación de integridad en {} {}: {}", request.getMethod(),
-                request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+                request.getRequestURI(), causa);
+
+        // H09: la carrera del código de operación (índice único funcional
+        // uk_pago_codigo_operacion_ci) se traduce a un 409 de negocio, no al
+        // genérico CONFLICTO_DATOS.
+        if (esCodigoOperacionDuplicado(causa)) {
+            return build(HttpStatus.CONFLICT,
+                    "El código de operación ya fue registrado en otro pago.",
+                    request, null, "CODIGO_DUPLICADO");
+        }
+
         return build(HttpStatus.CONFLICT, "La operación viola una restricción de integridad de datos",
                 request, null, "CONFLICTO_DATOS");
+    }
+
+    /** Detecta la violación del índice único de pagos.codigo_operacion. */
+    private boolean esCodigoOperacionDuplicado(String causa) {
+        if (causa == null) {
+            return false;
+        }
+        String texto = causa.toLowerCase(java.util.Locale.ROOT);
+        return texto.contains("uk_pago_codigo_operacion_ci")
+                || (texto.contains("codigo_operacion")
+                        && (texto.contains("unique") || texto.contains("duplicate")));
     }
 
     @ExceptionHandler(AccessDeniedException.class)

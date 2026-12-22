@@ -197,21 +197,32 @@ export class CarritoService {
         let factorBase = producto.unidadesPorPresentacion || 1;
         let presentacionNombre = producto.presentacion;
 
-        if (linea.presentacionId != null) {
-          const presentacion = (producto.presentaciones ?? []).find(
-            (item) => item.id === linea.presentacionId,
-          );
+        // H01: toda línea debe llevar una presentación real. Las líneas
+        // antiguas sin presentación se migran a la presentación por defecto.
+        let presentacion =
+          linea.presentacionId != null
+            ? (producto.presentaciones ?? []).find((item) => item.id === linea.presentacionId)
+            : undefined;
+
+        if (linea.presentacionId != null && !presentacion) {
+          retiradas++;
+          continue;
+        }
+
+        if (!presentacion) {
+          presentacion = this.presentacionPorDefecto(producto) ?? undefined;
           if (!presentacion) {
+            // El producto no tiene formatos vendibles.
             retiradas++;
             continue;
           }
-          precio = presentacion.precio;
-          disponibles = presentacion.disponibles;
-          factorBase = presentacion.factorBase;
-          presentacionNombre = presentacion.nombre;
-        } else {
-          disponibles = Math.max(0, Math.floor(producto.stock / factorBase));
         }
+
+        precio = presentacion.precio;
+        disponibles = presentacion.disponibles;
+        factorBase = presentacion.factorBase;
+        presentacionNombre = presentacion.nombre;
+        const presentacionId = presentacion.id;
 
         if (disponibles <= 0) {
           retiradas++;
@@ -230,6 +241,7 @@ export class CarritoService {
 
         resultado.push({
           ...linea,
+          presentacionId,
           nombre: producto.nombre,
           presentacionNombre,
           factorBase,

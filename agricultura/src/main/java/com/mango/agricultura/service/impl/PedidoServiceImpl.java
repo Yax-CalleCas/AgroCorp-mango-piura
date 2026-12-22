@@ -1,8 +1,6 @@
 package com.mango.agricultura.service.impl;
 
 import com.mango.agricultura.config.PedidoProperties;
-import com.mango.agricultura.dto.PagoDto;
-import com.mango.agricultura.dto.PagoRequestDto;
 import com.mango.agricultura.dto.PedidoDto;
 import com.mango.agricultura.dto.PedidoRequestDto;
 import com.mango.agricultura.exception.BusinessException;
@@ -132,7 +130,11 @@ public class PedidoServiceImpl implements PedidoService {
                 .build();
 
         for (PedidoRequestDto.ItemPedidoRequestDto item : items) {
-            ProductoQuimico producto = productoRepository.findById(item.getProductoId())
+            // H19: el producto se bloquea ANTES de calcular precio o stock; así
+            // la entidad gestionada no queda desactualizada frente a otra venta
+            // concurrente (StockService vuelve a bloquear la misma fila en la
+            // misma transacción sin coste adicional).
+            ProductoQuimico producto = productoRepository.findByIdForUpdate(item.getProductoId())
                     .orElseThrow(() -> new ResourceNotFoundException("Producto químico",
                             item.getProductoId()));
 
@@ -141,12 +143,12 @@ public class PedidoServiceImpl implements PedidoService {
 
             // Stock en unidad base: cantidad (presentaciones) × factor.
             BigDecimal factor = stockService.descontar(producto.getId(), item.getCantidad(),
-                    presentacion != null ? presentacion.getFactorBase() : null);
+                    presentacion.getFactorBase());
             BigDecimal cantidadBase = stockService.cantidadBase(item.getCantidad(), factor);
 
-            BigDecimal precioBase = presentacion != null
-                    ? presentacion.getPrecio() : producto.getPrecio();
-            BigDecimal precioUnitario = precioBase.setScale(ESCALA, RoundingMode.HALF_UP);
+            // H01: el precio SIEMPRE sale de la presentación elegida. No existe
+            // fallback al precio heredado del producto.
+            BigDecimal precioUnitario = presentacion.getPrecio().setScale(ESCALA, RoundingMode.HALF_UP);
             BigDecimal lineaSubtotal = precioUnitario
                     .multiply(BigDecimal.valueOf(item.getCantidad()))
                     .setScale(ESCALA, RoundingMode.HALF_UP);
@@ -159,8 +161,7 @@ public class PedidoServiceImpl implements PedidoService {
                     .subtotal(lineaSubtotal)
                     .nombreProductoSnapshot(producto.getNombre())
                     .unidadMedidaSnapshot(producto.getUnidadMedida())
-                    .presentacionSnapshot(presentacion != null
-                            ? presentacion.getNombre() : producto.getPresentacion())
+                    .presentacionSnapshot(presentacion.getNombre())
                     .unidadesPorPresentacion(cantidadBase.divide(
                             BigDecimal.valueOf(item.getCantidad()), ESCALA_STOCK, RoundingMode.HALF_UP))
                     .build());
@@ -298,24 +299,6 @@ public class PedidoServiceImpl implements PedidoService {
     }
 
     // ------------------------------------------------------------------
-    // Wrappers @Deprecated (sección 11)
-    // ------------------------------------------------------------------
-
-    @Override
-    @Deprecated(since = "2026-11", forRemoval = false)
-    @Transactional
-    public PagoDto registrarPago(Integer pedidoId, PagoRequestDto request) {
-        return pagoService.crearIntencionLegacy(pedidoId, request);
-    }
-
-    @Override
-    @Deprecated(since = "2026-11", forRemoval = false)
-    @Transactional
-    public PagoDto confirmarPago(Integer pedidoId, String codigoOperacion) {
-        return pagoService.confirmarLegacy(pedidoId, codigoOperacion);
-    }
-
-    // ------------------------------------------------------------------
     // Reglas internas
     // ------------------------------------------------------------------
 
@@ -402,8 +385,14 @@ public class PedidoServiceImpl implements PedidoService {
                 throw new BusinessException("La cantidad debe ser mayor a cero",
                         HttpStatus.BAD_REQUEST, "CANTIDAD_INVALIDA");
             }
-            String clave = item.getProductoId() + ":"
-                    + (item.getPresentacionId() == null ? "-" : item.getPresentacionId());
+            if (item.getPresentacionId() == null) {
+                throw new BusinessException(
+                        "Cada línea debe indicar la presentación del producto.",
+                        HttpStatus.BAD_REQUEST, "PRESENTACION_INVALIDA");
+            }
+            // H01: solo se fusiona dentro de la MISMA presentación; nunca se
+            // agrupa una línea "sin presentación" con otra.
+            String clave = item.getProductoId() + ":" + item.getPresentacionId();
             fusionados.merge(clave,
                     new PedidoRequestDto.ItemPedidoRequestDto(item.getProductoId(),
                             item.getCantidad(), item.getPresentacionId()),
@@ -416,8 +405,7 @@ public class PedidoServiceImpl implements PedidoService {
         List<PedidoRequestDto.ItemPedidoRequestDto> resultado = new ArrayList<>(fusionados.values());
         resultado.sort(Comparator
                 .comparing(PedidoRequestDto.ItemPedidoRequestDto::getProductoId)
-                .thenComparing(i -> i.getPresentacionId() == null
-                        ? Integer.MIN_VALUE : i.getPresentacionId()));
+                .thenComparing(PedidoRequestDto.ItemPedidoRequestDto::getPresentacionId));
         return resultado;
     }
 
@@ -430,16 +418,19 @@ public class PedidoServiceImpl implements PedidoService {
             String razonSocial) {
     }
 
-    /** Valida que la presentación elegida pertenezca al producto y esté activa. */
+    /** Valida que la presentación (obligatoria) pertenezca al producto y esté activa. */
     private ProductoPresentacion resolverPresentacion(ProductoQuimico producto,
                                                       Integer presentacionId) {
         if (presentacionId == null) {
-            return null; // compatibilidad: presentación heredada del producto
+            // H01: sin presentación no hay precio válido.
+            throw new BusinessException(
+                    "Debes elegir una presentación del producto '" + producto.getNombre() + "'.",
+                    HttpStatus.BAD_REQUEST, "PRESENTACION_INVALIDA");
         }
-        if (producto.getPresentaciones() == null) {
+        if (producto.getPresentaciones() == null || producto.getPresentaciones().isEmpty()) {
             throw new BusinessException(
                     "El producto '" + producto.getNombre() + "' no tiene presentaciones registradas.",
-                    HttpStatus.CONFLICT, "PRESENTACION_INVALIDA");
+                    HttpStatus.BAD_REQUEST, "PRESENTACION_INVALIDA");
         }
         return producto.getPresentaciones().stream()
                 .filter(p -> presentacionId.equals(p.getId())
@@ -448,7 +439,7 @@ public class PedidoServiceImpl implements PedidoService {
                 .orElseThrow(() -> new BusinessException(
                         "La presentación seleccionada no está disponible para '"
                                 + producto.getNombre() + "'.",
-                        HttpStatus.CONFLICT, "PRESENTACION_INVALIDA"));
+                        HttpStatus.BAD_REQUEST, "PRESENTACION_INVALIDA"));
     }
 
     /** BR-P20 / BR-P17: devolución idempotente con la fila del pedido bloqueada. */
@@ -520,7 +511,10 @@ public class PedidoServiceImpl implements PedidoService {
     }
 
     private Pedido buscarPedidoConDetalles(Integer id) {
-        return pedidoRepository.findByIdConPagos(id)
+        // H08: no se hace JOIN FETCH de dos bolsas (detalles + pagos) en una
+        // sola consulta; la colección de pagos se resuelve de forma diferida
+        // dentro de la misma transacción al mapear el DTO.
+        return pedidoRepository.findByIdConDetalles(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido", id));
     }
 

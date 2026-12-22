@@ -144,10 +144,12 @@ En desarrollo local las cuentas demo solo se crean si se define
 
 ## Verificación
 
-`npm run build` finalizó correctamente el 2026-12-21 con Angular 22
-(bundle inicial de ~419 kB sin comprimir). No hay una suite de pruebas
-unitarias de frontend ejecutada en esa iteración.
+`npm run build` finalizó correctamente el 2026-12-22 con Angular 22.3.4
+(bundle inicial de ~426 kB sin comprimir) y `npm audit` quedó en 0
+vulnerabilidades. No hay una suite de pruebas unitarias de frontend ejecutada en
+esa iteración.
 
-Pendientes explícitos de UI: pantallas de cuentas bloqueadas y monitoreo DLQ
-(los métodos existen en `AdminService`), y páginas legales/RUC visible (requieren
-textos y datos reales del titular).
+Pantallas de cuentas bloqueadas (`/admin/bloqueados`) y monitoreo DLQ
+(`/admin/dlq`) implementadas para ADMIN. Pendientes explícitos de UI: páginas
+legales/RUC visible (requieren textos y datos reales del titular) y fotos
+propias de productos.

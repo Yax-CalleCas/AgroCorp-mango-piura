@@ -206,6 +206,38 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- H25: separación unitarias / integración.
+			     `mvn test` y `mvn package` solo ejecutan unitarias; las pruebas
+			     Testcontainers (*IntegrationTest y AgriculturaApplicationTests)
+			     corren en `mvn verify` (la CI tiene Docker). -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>**/*IntegrationTest.java</exclude>
+						<exclude>**/AgriculturaApplicationTests.java</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-failsafe-plugin</artifactId>
+				<configuration>
+					<includes>
+						<include>**/*IntegrationTest.java</include>
+						<include>**/AgriculturaApplicationTests.java</include>
+					</includes>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 
