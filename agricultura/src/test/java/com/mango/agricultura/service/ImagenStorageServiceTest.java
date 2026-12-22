@@ -152,7 +152,9 @@ class ImagenStorageServiceTest {
     @Test
     @DisplayName("Sirve respaldo del classpath (imágenes del proyecto) y borra solo archivos gestionados")
     void respaldoClasspathYBorradoSeguro() {
-        var respaldo = servicio.cargar("productos", "azufre.jpg");
+        // Se usa un recurso que sí está versionado en static/img (productos solo
+        // tiene insumo-generico.svg, y un SVG no serviría para validar image/jpeg).
+        var respaldo = servicio.cargar("variedades", "kent.jpg");
         assertThat(respaldo.contenido()).isNotEmpty();
         assertThat(respaldo.contentType()).isEqualTo("image/jpeg");
 
