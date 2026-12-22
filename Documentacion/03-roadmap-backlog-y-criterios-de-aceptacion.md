@@ -3,6 +3,12 @@
 > Orden de construcción del dominio de campo sobre la base comercial existente.
 > Cada ítem referencia su documento de diseño; nada aquí autoriza tocar código
 > sin pasar antes por su criterio de aceptación.
+>
+> **Actualización 2026-12-21:** de la Fase 0 ya están implementados el login
+> 401/429, el panel por roles, la conciliación de pagos (`/admin/pagos`) y la
+> caja (`/admin/caja`). Quedan pendientes las pantallas de cuentas bloqueadas y
+> DLQ, además de las fases de dominio de campo. Evidencia en
+> `AUTO-AUDITORIA.md` §8.
 
 ## 1. Objetivos
 
@@ -39,7 +45,7 @@ Fase 0  Cultivo>Variedad (migra seed mango) ──┐
 
 | Fase | Entrega UI | Backend (diseño) |
 |---|---|---|
-| 0 | Login con bloqueo visible; admin: conciliación, bloqueados, DLQ | Sin cambios de dominio; solo consumir endpoints existentes |
+| 0 | Login con bloqueo visible; panel por roles; admin: conciliación y caja implementados; pendientes bloqueados y DLQ | Sin cambios de dominio; solo consumir endpoints existentes |
 | 1 | `/campo`: parcelas, campañas, selector de campaña | `Cultivo`, `Variedad` generalizada, `Parcela`, `Campana` (doc Api/01) |
 | 2 | Línea de tiempo; formularios riego y aplicación | `FenologiaObservada`, `RegistroRiego`, `AplicacionInsumo` (doc Api/02) |
 | 3 | Monitoreo, cosecha, resumen de campaña, semáforos | `Monitoreo`, `Cosecha`, agregados de resumen (doc Api/02) |
@@ -57,8 +63,8 @@ Fase 0  Cultivo>Variedad (migra seed mango) ──┐
 ## 6. Backlog priorizado
 
 ### Fase 0 — Saneamiento y deuda UI (quick wins)
-1. UI login 401/429 (`Front/01 §5.2`). **Aceptación:** countdown visible; login correcto en bloqueo ⇒ 429 pintado.
-2. UI admin conciliación de pagos, cuentas bloqueadas y DLQ. **Aceptación:** las tres acciones completan contra la API existente.
+1. UI login 401/429 (`Front/01 §5.2`). **Aceptación:** countdown visible; login correcto en bloqueo ⇒ 429 pintado. *(Implementado; verificación E2E manual pendiente.)*
+2. UI admin conciliación de pagos y caja. *(Implementado: `/admin/pagos`, `/admin/caja`.)* Cuentas bloqueadas y DLQ: **pendientes de UI**. **Aceptación:** las acciones completan contra la API existente.
 3. Generalización `Cultivo → Variedad` migrando el seed mango sin perder etapas. **Aceptación:** Kent/Edward/Haden intactos bajo `MANGO` (BR-CAM05).
 
 ### Fase 1 — Parcela y campaña de mango (MVP campo)

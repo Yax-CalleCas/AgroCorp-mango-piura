@@ -254,6 +254,7 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
               <option value="">Todos los roles</option>
               <option value="CLIENTE">Clientes</option>
               <option value="AGRONOMO">Agrónomos</option>
+              <option value="CAJERO">Cajeros</option>
               <option value="ADMIN">Administradores</option>
             </select>
           </div>
@@ -348,13 +349,15 @@ export class AdminPage implements OnInit {
   readonly cargando = signal(true);
   readonly filtroRol = signal('');
 
-  readonly roles: Rol[] = ['VISITANTE', 'CLIENTE', 'AGRONOMO', 'ADMIN'];
+  readonly roles: Rol[] = ['VISITANTE', 'CLIENTE', 'AGRONOMO', 'CAJERO', 'ADMIN'];
 
   readonly accesos = [
     { ruta: '/admin/insumos', etiqueta: 'Inventario', icono: 'flask' },
     { ruta: '/admin/variedades', etiqueta: 'Variedades', icono: 'mango' },
     { ruta: '/admin/etapas', etiqueta: 'Etapas', icono: 'sprout' },
     { ruta: '/admin/plagas', etiqueta: 'Fitosanitario', icono: 'bug' },
+    { ruta: '/admin/caja', etiqueta: 'Caja de tienda', icono: 'wallet' },
+    { ruta: '/admin/pagos', etiqueta: 'Conciliación', icono: 'shield-check' },
     { ruta: '/admin/pedidos', etiqueta: 'Pedidos', icono: 'package' },
     { ruta: '/admin/calificaciones', etiqueta: 'Reseñas', icono: 'star' },
   ];
@@ -392,6 +395,7 @@ export class AdminPage implements OnInit {
       VISITANTE: 'Visitante',
       CLIENTE: 'Cliente',
       AGRONOMO: 'Agrónomo',
+      CAJERO: 'Cajero',
       ADMIN: 'Administrador',
     };
     return etiquetas[rol] ?? rol;

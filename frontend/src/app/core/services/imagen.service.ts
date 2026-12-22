@@ -39,7 +39,10 @@ export class ImagenService {
    *
    * @param carpeta Subcarpeta permitida: etapas, productos, variedades o plagas.
    */
-  subir(archivo: File, carpeta: 'etapas' | 'productos' | 'variedades' | 'plagas'): Observable<ImagenSubida> {
+  subir(
+    archivo: File,
+    carpeta: 'etapas' | 'productos' | 'variedades' | 'plagas' | 'documentos',
+  ): Observable<ImagenSubida> {
     const datos = new FormData();
     datos.append('archivo', archivo, archivo.name);
     return this.http.post<ImagenSubida>(`${environment.apiUrl}/imagenes/${carpeta}`, datos);

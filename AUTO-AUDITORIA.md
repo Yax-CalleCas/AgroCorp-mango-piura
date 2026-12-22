@@ -188,3 +188,92 @@ Estos no se habrían detectado sin correr las pruebas:
 | Envío real de correo | Consumidores registran; no hay SMTP conectado |
 | Tests de job de expiración y dashboard | Sin cobertura automatizada |
 | Test de trigger inmutable (`UPDATE`/`DELETE` falla) | Sin cobertura automatizada |
+
+---
+
+## 8. Actualización 2026-12-21 — Remediación de auditoría externa y evidencia
+
+> **Alcance de esta sección:** estado tras corregir los hallazgos del PDF
+> “Auditoría AgroCorp Mango — lógica de negocio y funcionamiento” (2026-12-07,
+> revisión 2026-12-21). Las secciones §1–§7 conservan la matriz histórica del
+> **2026-11-06** y no deben leerse como estado vigente. Lo que sigue distingue
+> lo corregido en código, lo verificado con ejecución, lo pendiente de
+> configuración manual en Render y lo que sigue sin implementarse.
+
+### 8.1 Balance por hallazgo
+
+| Código | Estado | Cambio / evidencia | Límite o acción pendiente |
+|---|---|---|---|
+| **R1** | **Corregido en repo y Neon** | Se eliminaron contraseñas públicas del README y los valores por defecto; las cuentas demo solo se crean en desarrollo con `app.seed.enabled=true` **y** `DEMO_PASSWORD` (≥12 caracteres). En Neon se rotó la contraseña del ADMIN y se desactivaron las cuentas demo. | Confirmar en el dashboard de Render que el servicio existente tiene `APP_SEED_ENABLED=false`; no existe aún pantalla de cambio de contraseña. |
+| **R2** | **Corregido en repo y Neon** | Se eliminó `normalizarStock` del arranque; el stock ya no se multiplica al reiniciar. En Neon se corrigió el stock inflado (nitrato 45, urea 8, DAP 25, azufre 85). Pruebas de seeders en la suite unitaria. | Verificar el stock real antes de abrir ventas. |
+| **R3** | **Corregido por diseño** | Imágenes y PDF se guardan en PostgreSQL (`imagenes_archivo`), con respaldo de solo lectura para archivos heredados en classpath/disco. No se depende del disco efímero de Render. | No se usa Cloudinary/S3; la persistencia depende de Neon (ya usada por la app). |
+| **R4** | **Corregido** | Se rechaza SVG en subidas nuevas; validación por magic bytes; tamaño máximo 5 MB; PDF solo en carpeta `documentos`, servido como adjunto; SVG heredado se sirve con CSP restrictiva. Pruebas en `ImagenStorageServiceTest` e `ImagenControllerTest`. | — |
+| **R5** | **Riesgo aceptado / documentado** | El blueprint de Render gratuito desactiva listeners y health de RabbitMQ y publica el outbox cada 24 h. La app arranca sin broker. | No es apto para cobrar pagos reales con SLA; requiere plan con worker/broker. |
+| **N1** | **Corregido** | `PedidoServiceImpl.cancelarPorSistema` sin control de propietario, ejecutado por pedido en transacción propia (`REQUIRES_NEW`); el job consulta IDs y no cancela pedidos con pago `EN_VERIFICACION`. | — |
+| **N2 / N3** | **Corregido** | Solo se expiran pagos `PENDIENTE` de `TRANSFERENCIA_QR`; un pago `EN_VERIFICACION` espera revisión humana; el pago de caja vence con el pedido, no a los 15 min; el QR solo se genera para pagos QR. | — |
+| **N4** | **Corregido** | El webhook bloquea pedido y pago y aplica `PagoValidator.validarAprobacion`; si el pedido no está `PENDIENTE` responde 409 `ORDEN_INVALIDA` y registra el pago `RECHAZADO` con nota de reembolso manual, sin pasar el pedido a `PAGADO`. | — |
+| **N5** | **Corregido** | Aprobar solo permite pago `EN_VERIFICACION` o caja `PENDIENTE` de pedido no vencido; otros estados → `ESTADO_PAGO_INVALIDO`. Solo PEN. | — |
+| **N6** | **Corregido** | El cliente no puede cancelar un pedido con pago `EN_VERIFICACION`; si ADMIN/sistema cancela, el pago activo se actualiza en la misma transacción (`COMPLETADO→REEMBOLSADO`, `EN_VERIFICACION→RECHAZADO`, `PENDIENTE→EXPIRADO`). | La devolución del dinero es manual/contable. |
+| **N7 / S4** | **Corregido** | `requirePropietarioPago` valida el estado del pago. `CAJERO` solo lista caja (`GET /api/admin/pagos/caja/pendientes`) y confirma cobros en tienda; aprobar/rechazar transferencias queda para `ADMIN`. Frontend: `/admin/pagos` y `/admin/caja`. | — |
+| **N8 / F5** | **Corregido por rótulo** | Catálogo, detalle y carrito muestran `+ IGV`; el resumen muestra `Subtotal (sin IGV)`, `IGV (18 %)`, envío y total. El servidor sigue calculando `total = subtotal + igv + costoEnvio`. | No se cambió el significado del precio ni se emitió comprobante electrónico. |
+| **N9** | **Corregido** | Máximo configurable de pedidos `PENDIENTE` por cliente (`PEDIDO_MAX_PENDIENTES`, 3); expiración QR configurable (`PEDIDO_EXPIRACION_QR_HORAS`, 2); costo de envío configurable (`PEDIDO_COSTO_ENVIO`). | — |
+| **N10** | **Corregido** | Checkout/backend con `modoEntrega` (`RECOJO`/`ENVIO`), dirección obligatoria ≤255 en envíos, `tipoComprobante` (`BOLETA` con DNI de 8 dígitos / `FACTURA` con RUC de 11 + razón social ≤200), envío sumado por el servidor. | No hay integración tributaria/SUNAT ni emisión de PDF; solo se capturan y validan los datos. |
+| **N11** | **Corregido** | Se fusionan líneas repetidas por `(productoId, presentacionId)` sumando cantidad y se ordenan por `productoId` antes de bloquear stock. | — |
+| **S1** | **Corregido en código; verificar Render** | Sin secretos por defecto en `application.yaml`; valores de desarrollo solo en `application-dev.yaml`; `ConfiguracionObligatoria` exige JWT/QR/webhook ≥32 caracteres en todos los perfiles y `prod` rechaza secretos de desarrollo conocidos. Credenciales de BD/Rabbit sin valores por defecto en el perfil base. | El servicio ya creado en Render debe revisarse/rotarse manualmente; el blueprint no actualiza solo un servicio existente. |
+| **S2** | **Corregido** | `WebhookController` solo se registra con `PAYMENT_VERIFICATION_PROVIDER=BANK_WEBHOOK`; en modo manual el endpoint no existe. | — |
+| **S3** | **Corregido** | `AGRONOMO` solo modifica datos técnicos/regulatorios/documentos; `POST /api/productos` exige ADMIN y cambios de `precio`, `stock`, `unidadesPorPresentacion` o presentaciones por no-ADMIN devuelven 403 `SIN_PERMISOS`. El frontend conserva/omite esos campos. | — |
+| **S5** | **Corregido** | `/api/calificaciones/mias` exige autenticación antes de la regla pública `GET /api/calificaciones/**`. | — |
+| **C1** | **Corregido en repo; Neon pendiente de despliegue** | `V1__esquema_inicial.sql` idempotente con todas las tablas/columnas, índices únicos parciales (un pago activo por pedido), unicidad case-insensitive de `codigo_operacion`, triggers de inmutabilidad y tabla `imagenes_archivo`. `ddl-auto: validate`; Flyway con baseline 0. Validada en PostgreSQL local. | Se aplica en Neon en el siguiente despliegue; tomar respaldo previo. Ver §8.2. |
+| **C2** | **Corregido** | `render.yaml` y `agricultura/Dockerfile` versionados, sin secretos; variables `sync: false`/`generateValue` documentadas. | Confirmar valores reales en el dashboard de Render. |
+| **C3** | **Corregido en repo** | `render.yaml` fija `TZ=America/Lima` para la API. | Confirmar que el servicio existente tiene `TZ`; el blueprint no reconfigura uno ya creado. |
+| **C4** | **Corregido documentalmente; legales pendientes** | Se actualizaron README raíz, `frontend/README.md`, `agricultura/README.md`, `Documentacion/README.md` y esta sección. Se eliminaron CCI/cuenta inventados de `render.yaml` (`sync: false`). | Libro de reclamaciones, política de privacidad y aviso con RUC/cuentas oficiales **siguen pendientes**: requieren datos y textos reales del titular. No se inventan. |
+| **C5** | **Parcial: unitarias ejecutadas; integración no** | 69 pruebas unitarias en 13 clases pasaron (0 fallos). Las pruebas Testcontainers compilan, pero **no se ejecutaron** en este entorno porque el daemon de Docker no estaba disponible. `npm run build` finalizó correctamente. | Correr `./mvnw.cmd clean verify` con Docker activo antes de producción. No se afirma el “56/56” histórico. |
+| **F1** | **Corregido** | `/admin/pagos` (ADMIN) y `/admin/caja` (ADMIN/CAJERO) consumen los endpoints existentes; rutas, enlaces de menú y guards por rol. | — |
+| **F2** | **Corregido** | La API expone `disponibles` por presentación y catálogo/detalle/carrito lo usan para mostrar, filtrar y limitar cantidades. | — |
+| **F3** | **Corregido** | Carrito por usuario (`agrocorp_carrito_<userId>` / anon), limpieza al cerrar sesión y recarga/reconciliación de precios y stock al iniciar sesión/checkout. | — |
+| **F4** | **Corregido** | `/admin` con roles `ADMIN`, `AGRONOMO` y `CAJERO`; el inicio redirige a cada rol (`/admin`, `/admin/insumos`, `/admin/caja`) y cada ruta exige su rol; backend revalida. | — |
+| **Bloque 4** | **Implementado** | Campos técnicos/regulatorios del insumo, filtro `tipoAplicacion`, carga de PDF solo en `documentos`, enlaces de ficha/hoja de seguridad en detalle, formulario admin y documentación. | — |
+| **Ideas de producto / legales** | **Parcial** | Se implementaron ficha técnica/PDF, guías por etapa, panel de agrónomo y carrito por usuario. | Páginas legales/RUC, pantallas admin de cuentas bloqueadas/DLQ, integración bancaria/correo real y automatización de reembolsos siguen pendientes. |
+
+### 8.2 Evidencia ejecutada en esta iteración
+
+- **Pruebas unitarias:** 69 pruebas en 13 clases (`PagoValidatorTest`,
+  `LoginAttemptServiceTest`, `ImagenStorageServiceTest`,
+  `ProductoServiceImplTest`, `ProductoPresentacionTest`,
+  `PedidoServiceImplTest`, `CatalogoCampanaTest`, `ChatbotServiceImplTest`,
+  `DataSeederTest`, `AdminServiceImplTest`, `PresentacionesSeederTest`,
+  `ImagenControllerTest`, `ParametroManejoServiceImplTest`), **0 fallos/errores**,
+  ejecutadas en una copia temporal del backend.
+- **Empaquetado:** `mvn -o -DskipTests test-compile` y
+  `mvn -q -o -DskipTests package` correctos en la copia temporal.
+- **Migración Flyway:** `V1__esquema_inicial.sql` validada en PostgreSQL local
+  (20 tablas, índices y triggers verificados); el backend arrancó contra la base
+  migrada con Flyway + Hibernate `validate`. Se comprobaron
+  `GET /api/pagos/metodos`, una imagen JPEG del catálogo, un SVG heredado con
+  CSP y el 404 de un PDF inexistente. La prueba se hizo sobre una base local de
+  scratch, no sobre Neon.
+- **Producción/Neon:** en esta iteración no se desplegó ni se ejecutó la
+  migración `V1` en Neon; queda para el siguiente despliegue con respaldo
+  previo.
+- **Integración Testcontainers:** `PagoFlujoIntegrationTest`,
+  `PagoCriticoIntegrationTest`, `AuthBloqueoIntegrationTest`,
+  `MensajeriaIntegrationTest` y `AgriculturaApplicationTests` **compilan pero no
+  se ejecutaron** (daemon de Docker no disponible). No hay evidencia de
+  ejecución de estas pruebas en esta fecha.
+- **Frontend:** `npm run build` (Angular 22) correcto; bundle inicial aproximado
+  de 419 kB sin comprimir.
+
+### 8.3 Pendientes explícitos al 2026-12-21
+
+1. Configurar/verificar en el dashboard de Render: `SPRING_PROFILES_ACTIVE=prod`,
+   `DB_*` (host directo de Neon), secretos rotados (`JWT_SECRET`,
+   `PAYMENT_QR_SECRET`, `PAYMENT_WEBHOOK_SECRET` ≥32 chars), `TZ=America/Lima`,
+   `APP_SEED_ENABLED=false` y, solo si existen datos reales del comercio,
+   `PAYMENT_MERCHANT_*` (si faltan, QR queda deshabilitado y solo funciona caja).
+2. Desplegar el backend para aplicar `V1` en Neon y ejecutar las pruebas de
+   integración con Docker activo.
+3. Implementar UI admin de cuentas bloqueadas y DLQ (servicios ya existen).
+4. Publicar páginas legales/RUC con datos reales: libro de reclamaciones,
+   política de privacidad, aviso de cuentas oficiales junto al QR y términos.
+5. Integración bancaria real, envío real de correo y automatización contable de
+   reembolsos.

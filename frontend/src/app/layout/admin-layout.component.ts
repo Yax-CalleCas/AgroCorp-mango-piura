@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet, Router, NavigationEnd } fro
 import { filter, map, startWith } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '../core/services/auth.service';
+import { Rol } from '../core/models/api.models';
 import { ToastHostComponent } from '../shared/ui/toast-host.component';
 import { ConfirmHostComponent } from '../shared/ui/confirm-host.component';
 import { IconComponent } from '../shared/ui/icon.component';
@@ -12,7 +13,11 @@ interface EnlaceAdmin {
   etiqueta: string;
   icono: string;
   descripcion: string;
+  /** F4: roles que ven y pueden abrir el enlace. */
+  roles: Rol[];
 }
+
+const ROLES_CATALOGO: Rol[] = ['ADMIN', 'AGRONOMO'];
 
 /**
  * Layout exclusivo del panel de administración: sidebar oscuro, barra superior
@@ -84,7 +89,7 @@ interface EnlaceAdmin {
           <p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-500">
             Operación
           </p>
-          @for (enlace of enlaces; track enlace.ruta) {
+          @for (enlace of enlaces(); track enlace.ruta) {
             <a
               [routerLink]="enlace.ruta"
               routerLinkActive="bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
@@ -216,16 +221,27 @@ export class AdminLayoutComponent {
   readonly menuAbierto = signal(false);
   readonly anio = new Date().getFullYear();
 
-  readonly enlaces: EnlaceAdmin[] = [
-    { ruta: '/admin', etiqueta: 'Dashboard', icono: 'dashboard', descripcion: 'Métricas del negocio' },
-    { ruta: '/admin/insumos', etiqueta: 'Insumos', icono: 'flask', descripcion: 'Catálogo y stock' },
-    { ruta: '/admin/variedades', etiqueta: 'Variedades', icono: 'mango', descripcion: 'Fichas técnicas' },
-    { ruta: '/admin/etapas', etiqueta: 'Etapas fenológicas', icono: 'sprout', descripcion: 'Ciclo de cultivo' },
-    { ruta: '/admin/plagas', etiqueta: 'Plagas y enfermedades', icono: 'bug', descripcion: 'Base fitosanitaria' },
-    { ruta: '/admin/pedidos', etiqueta: 'Pedidos', icono: 'package', descripcion: 'Estados y pagos' },
-    { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: 'users', descripcion: 'Roles y accesos' },
-    { ruta: '/admin/calificaciones', etiqueta: 'Calificaciones', icono: 'star', descripcion: 'Reseñas de clientes' },
+  readonly enlacesTodos: EnlaceAdmin[] = [
+    { ruta: '/admin', etiqueta: 'Dashboard', icono: 'dashboard', descripcion: 'Métricas del negocio', roles: ['ADMIN'] },
+    { ruta: '/admin/insumos', etiqueta: 'Insumos', icono: 'flask', descripcion: 'Catálogo y stock', roles: ROLES_CATALOGO },
+    { ruta: '/admin/variedades', etiqueta: 'Variedades', icono: 'mango', descripcion: 'Fichas técnicas', roles: ROLES_CATALOGO },
+    { ruta: '/admin/etapas', etiqueta: 'Etapas fenológicas', icono: 'sprout', descripcion: 'Ciclo de cultivo', roles: ROLES_CATALOGO },
+    { ruta: '/admin/plagas', etiqueta: 'Plagas y enfermedades', icono: 'bug', descripcion: 'Base fitosanitaria', roles: ROLES_CATALOGO },
+    { ruta: '/admin/caja', etiqueta: 'Caja de tienda', icono: 'wallet', descripcion: 'Cobros en tienda', roles: ['ADMIN', 'CAJERO'] },
+    { ruta: '/admin/pagos', etiqueta: 'Conciliación de pagos', icono: 'shield-check', descripcion: 'Transferencias y QR', roles: ['ADMIN'] },
+    { ruta: '/admin/pedidos', etiqueta: 'Pedidos', icono: 'package', descripcion: 'Estados y pagos', roles: ['ADMIN'] },
+    { ruta: '/admin/usuarios', etiqueta: 'Usuarios', icono: 'users', descripcion: 'Roles y accesos', roles: ['ADMIN'] },
+    { ruta: '/admin/calificaciones', etiqueta: 'Calificaciones', icono: 'star', descripcion: 'Reseñas de clientes', roles: ['ADMIN'] },
   ];
+
+  /** F4: solo se muestran los enlaces permitidos para el rol de la sesión. */
+  readonly enlaces = computed(() => {
+    const rol = this.auth.rol();
+    if (!rol) {
+      return [];
+    }
+    return this.enlacesTodos.filter((enlace) => enlace.roles.includes(rol));
+  });
 
   /** Ruta activa, usada para el título contextual de la barra superior. */
   private readonly urlActual = toSignal(
@@ -240,7 +256,7 @@ export class AdminLayoutComponent {
   readonly tituloPagina = computed(() => {
     const url = this.urlActual().split('?')[0];
     if (url === '/admin' || url === '/admin/') return 'Dashboard general';
-    const enlace = this.enlaces.find((e) => e.ruta !== '/admin' && url.startsWith(e.ruta));
+    const enlace = this.enlaces().find((e) => e.ruta !== '/admin' && url.startsWith(e.ruta));
     return enlace?.etiqueta ?? 'Gestión del sistema';
   });
 

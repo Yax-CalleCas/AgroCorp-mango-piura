@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guards';
+import { adminInicioGuard, authGuard, guestGuard, roleGuard } from './core/guards/auth.guards';
 
 /**
  * Rutas de la aplicación.
@@ -10,56 +10,90 @@ import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guards';
  */
 export const routes: Routes = [
   // ============ PANEL DE ADMINISTRACIÓN ============
+  // F4: el panel es accesible para ADMIN, AGRONOMO y CAJERO, pero cada
+  // sección exige los roles que realmente pueden operarla. El backend
+  // vuelve a validar los permisos en cada endpoint.
   {
     path: 'admin',
     loadComponent: () =>
       import('./layout/admin-layout.component').then((m) => m.AdminLayoutComponent),
     canActivate: [roleGuard],
-    data: { roles: ['ADMIN'] },
+    data: { roles: ['ADMIN', 'AGRONOMO', 'CAJERO'] },
     children: [
       {
         path: '',
+        canActivate: [adminInicioGuard],
         loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
         title: 'Dashboard · Administración',
       },
       {
         path: 'insumos',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'AGRONOMO'] },
         loadComponent: () =>
           import('./features/admin/admin-insumos.page').then((m) => m.AdminInsumosPage),
         title: 'Insumos · Administración',
       },
       {
         path: 'variedades',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'AGRONOMO'] },
         loadComponent: () =>
           import('./features/admin/admin-variedades.page').then((m) => m.AdminVariedadesPage),
         title: 'Variedades · Administración',
       },
       {
         path: 'etapas',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'AGRONOMO'] },
         loadComponent: () =>
           import('./features/admin/admin-plagas-etapas.pages').then((m) => m.AdminEtapasPage),
         title: 'Etapas fenológicas · Administración',
       },
       {
         path: 'plagas',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'AGRONOMO'] },
         loadComponent: () =>
           import('./features/admin/admin-plagas-etapas.pages').then((m) => m.AdminPlagasPage),
         title: 'Plagas · Administración',
       },
       {
+        path: 'caja',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'CAJERO'] },
+        loadComponent: () =>
+          import('./features/admin/admin-pagos.page').then((m) => m.AdminCajaPage),
+        title: 'Caja de tienda · Administración',
+      },
+      {
+        path: 'pagos',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
+        loadComponent: () =>
+          import('./features/admin/admin-pagos.page').then((m) => m.AdminPagosPage),
+        title: 'Conciliación de pagos · Administración',
+      },
+      {
         path: 'pedidos',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
         loadComponent: () =>
           import('./features/admin/admin-gestion.pages').then((m) => m.AdminPedidosPage),
         title: 'Pedidos · Administración',
       },
       {
         path: 'usuarios',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
         loadComponent: () =>
           import('./features/admin/admin-gestion.pages').then((m) => m.AdminUsuariosPage),
         title: 'Usuarios · Administración',
       },
       {
         path: 'calificaciones',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] },
         loadComponent: () =>
           import('./features/admin/admin-gestion.pages').then((m) => m.AdminCalificacionesPage),
         title: 'Calificaciones · Administración',

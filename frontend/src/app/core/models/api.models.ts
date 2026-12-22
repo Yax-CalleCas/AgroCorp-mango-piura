@@ -31,6 +31,41 @@ export type EstadoPago =
 /** Modalidades cerradas (BR-P01). */
 export type ModalidadPago = 'TRANSFERENCIA_QR' | 'PAGO_EN_TIENDA';
 
+/** N10: datos de entrega y comprobante del pedido. */
+export type ModoEntrega = 'RECOJO' | 'ENVIO';
+export type TipoComprobante = 'BOLETA' | 'FACTURA';
+
+/** Respuesta de GET /api/pagos/metodos (S1/C4). */
+export interface MetodoPagoDisponible {
+  codigo: ModalidadPago | string;
+  disponible: boolean;
+  descripcion: string | null;
+}
+
+export interface MetodosPagoResponse {
+  transferenciaQrDisponible: boolean;
+  metodos: MetodoPagoDisponible[];
+}
+
+/** Fila de la cola de caja (S4/F1): pago en tienda pendiente de cobro. */
+export interface PagoCaja {
+  pagoId: number;
+  pedidoId: number;
+  clienteNombre: string;
+  clienteEmail: string;
+  estadoPago: EstadoPago;
+  metodoPago: string;
+  total: number;
+  montoEsperado: number;
+  fechaPago: string | null;
+  expiraEn: string | null;
+  modoEntrega: ModoEntrega | null;
+  direccionEntrega: string | null;
+  tipoComprobante: TipoComprobante | null;
+  documentoReceptor: string | null;
+  razonSocial: string | null;
+}
+
 export type ProveedorPago = 'BANCO' | 'YAPE' | 'PLIN' | 'CAJA' | 'TARJETA';
 
 /** Motivos normalizados del backend. */
@@ -42,7 +77,9 @@ export type MotivoRechazoPago =
   | 'NO_VERIFICABLE'
   | 'PROVEEDOR_ERROR'
   | 'MONEDA_INVALIDA'
-  | 'REFERENCIA_INVALIDA';
+  | 'REFERENCIA_INVALIDA'
+  | 'ESTADO_PAGO_INVALIDO'
+  | 'PEDIDO_CANCELADO';
 
 export type CategoriaInsumo =
   | 'NITROGENADO'
@@ -231,6 +268,14 @@ export interface ProductoQuimico {
   unidadesPorPresentacion: number | null;
   activo: boolean | null;
   imagenUrl: string | null;
+  /** Bloque 4: ficha técnica y datos regulatorios. */
+  ingredienteActivo?: string | null;
+  registroSenasa?: string | null;
+  categoriaToxica?: string | null;
+  periodoCarenciaDias?: number | null;
+  fichaTecnicaUrl?: string | null;
+  hojaSeguridadUrl?: string | null;
+  tipoAplicacion?: string | null;
   plagasIds: number[];
   plagasNombres: string[];
   etapasIds: number[];
@@ -279,6 +324,14 @@ export interface ProductoRequest {
   stock: number;
   unidadesPorPresentacion?: number | null;
   imagenUrl?: string;
+  /** Bloque 4: ficha técnica y datos regulatorios. */
+  ingredienteActivo?: string;
+  registroSenasa?: string;
+  categoriaToxica?: string;
+  periodoCarenciaDias?: number;
+  fichaTecnicaUrl?: string;
+  hojaSeguridadUrl?: string;
+  tipoAplicacion?: string;
   /** null = no modificar; [] = dejar solo la presentación heredada. */
   presentaciones?: PresentacionRequest[] | null;
   /** null = no modificar; [] = vaciar; [ids] = reemplazar. */
@@ -293,6 +346,7 @@ export interface ProductoFiltros {
   plagaId?: number;
   etapaId?: number;
   faseFisiologica?: string;
+  tipoAplicacion?: string;
   soloConStock?: boolean;
 }
 
@@ -361,6 +415,14 @@ export interface Pedido {
   /** Añadidos. */
   modalidadPago?: ModalidadPago | null;
   expiraEn?: string | null;
+  canceladoEn?: string | null;
+  /** N9/N10: entrega, envío y comprobante. */
+  modoEntrega?: ModoEntrega | null;
+  direccionEntrega?: string | null;
+  costoEnvio?: number | null;
+  tipoComprobante?: TipoComprobante | null;
+  documentoReceptor?: string | null;
+  razonSocial?: string | null;
   pago?: Pago | null;
 }
 
@@ -375,6 +437,12 @@ export interface PedidoRequest {
   /** Solo lo usa un ADMIN para pedir a nombre de otro cliente. */
   clienteId?: number;
   items: ItemPedidoRequest[];
+  /** N10: obligatorios en el alta de pedido. */
+  modoEntrega: ModoEntrega;
+  direccionEntrega?: string;
+  tipoComprobante: TipoComprobante;
+  documentoReceptor: string;
+  razonSocial?: string;
 }
 
 /**

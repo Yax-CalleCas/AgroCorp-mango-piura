@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../config/environment';
+import { CarritoService } from './carrito.service';
 import {
   AuthResponse,
   LoginRequest,
@@ -22,6 +23,7 @@ import {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly carrito = inject(CarritoService);
 
   private readonly _usuario = signal<UsuarioResponse | null>(this.leerUsuarioGuardado());
   private readonly _token = signal<string | null>(localStorage.getItem(environment.tokenKey));
@@ -37,7 +39,41 @@ export class AuthService {
 
   readonly esAdmin = computed(() => this.rol() === 'ADMIN');
   readonly esAgronomo = computed(() => this.rol() === 'AGRONOMO' || this.esAdmin());
+  readonly esCajero = computed(() => this.rol() === 'CAJERO');
   readonly esCliente = computed(() => this.rol() === 'CLIENTE');
+
+  /** F4: ADMIN, AGRONOMO y CAJERO acceden al panel con menú según su rol. */
+  readonly puedePanel = computed(() => {
+    const rol = this.rol();
+    return rol === 'ADMIN' || rol === 'AGRONOMO' || rol === 'CAJERO';
+  });
+
+  /** Ruta inicial del panel según el rol (null para clientes/visitantes). */
+  readonly rutaPanel = computed<string | null>(() => {
+    switch (this.rol()) {
+      case 'ADMIN':
+        return '/admin';
+      case 'AGRONOMO':
+        return '/admin/insumos';
+      case 'CAJERO':
+        return '/admin/caja';
+      default:
+        return null;
+    }
+  });
+
+  readonly etiquetaPanel = computed(() => {
+    switch (this.rol()) {
+      case 'ADMIN':
+        return 'Panel de administración';
+      case 'AGRONOMO':
+        return 'Panel agronómico';
+      case 'CAJERO':
+        return 'Caja de tienda';
+      default:
+        return 'Panel';
+    }
+  });
 
   /** Nombre para mostrar en la barra de navegación. */
   readonly nombreCorto = computed(() => {
@@ -69,6 +105,8 @@ export class AuthService {
   }
 
   cerrarSesion(): void {
+    // F3: limpia el carrito del usuario que sale antes de borrar su sesión.
+    this.carrito.limpiarSesion();
     localStorage.removeItem(environment.tokenKey);
     localStorage.removeItem(environment.userKey);
     this._token.set(null);
@@ -80,6 +118,8 @@ export class AuthService {
     localStorage.setItem(environment.tokenKey, respuesta.accessToken);
     this._token.set(respuesta.accessToken);
     this.actualizarUsuario(respuesta.usuario);
+    // F3: carga el carrito propio del usuario que acaba de iniciar sesión.
+    this.carrito.recargarParaUsuario();
   }
 
   private actualizarUsuario(usuario: UsuarioResponse): void {

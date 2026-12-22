@@ -2,17 +2,20 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { PedidoService } from '../../core/services/pedido.service';
+import { ProductoService } from '../../core/services/producto.service';
 import { CarritoService } from '../../core/services/carrito.service';
 import { CalificacionService } from '../../core/services/chat.service';
 import { NotificationService } from '../../core/services/notification.service';
 import {
   ApiError,
-  EstadoPago,
+  MetodoPagoDisponible,
   ModalidadPago,
+  ModoEntrega,
   Pago,
   PagoIntencionResponse,
   Pedido,
   PedidoRequest,
+  TipoComprobante,
 } from '../../core/models/api.models';
 import {
   CuentaRegresivaPipe,
@@ -35,14 +38,22 @@ import { ImagenService } from '../../core/services/imagen.service';
  * Checkout: revisa el carrito, muestra el resumen y registra el pedido.
  * El recálculo definitivo de importes lo hace el backend.
  *
- * El pago se elige DESPUÉS de crear el pedido, en "Mis pedidos": aquí solo se
- * informa que existen dos modalidades y que el monto lo fija el servidor.
+ * N10: antes de registrar se piden entrega (recojo o envío con dirección) y
+ * comprobante (boleta con DNI u factura con RUC y razón social). El costo de
+ * envío y el IGV los calcula el servidor.
+ *
+ * F3: al entrar se contrasta el carrito con el catálogo vigente para no
+ * confirmar precios o stock viejos.
+ *
+ * S1/C4: la transferencia QR solo se anuncia si el servidor la reporta
+ * disponible en GET /api/pagos/metodos.
  */
 @Component({
   selector: 'app-carrito-page',
   standalone: true,
   imports: [
     RouterLink,
+    FormsModule,
     SolesPipe,
     EstadoPedidoPipe,
     EmptyStateComponent,
@@ -59,8 +70,8 @@ import { ImagenService } from '../../core/services/imagen.service';
           </span>
           <h1 class="section-title mt-2.5">Confirmar pedido</h1>
           <p class="section-subtitle">
-            Revisa los insumos seleccionados. El subtotal, IGV y total se recalculan en el servidor
-            al confirmar.
+            Revisa los insumos seleccionados. El subtotal (sin IGV), IGV, envío y total se
+            recalculan en el servidor al confirmar.
           </p>
         </div>
         <a routerLink="/insumos" class="btn-secondary">
@@ -99,8 +110,14 @@ import { ImagenService } from '../../core/services/imagen.service';
           </div>
           <div class="flex items-start gap-2 border-t border-brand-200/60 bg-white/60 px-6 py-3 text-[11px] text-ink-500 sm:px-8">
             <app-icon name="info" [tamano]="13" class="mt-0.5 shrink-0 text-brand-600" />
-            El pedido quedó <strong class="font-semibold">NO PAGADO</strong>. Desde "Mis pedidos"
-            puedes pagar por transferencia QR o elegir pago en tienda.
+            <span>
+              El pedido quedó <strong class="font-semibold">NO PAGADO</strong>. Desde "Mis pedidos"
+              @if (qrDisponible()) {
+                puedes pagar por transferencia QR o elegir pago en tienda.
+              } @else {
+                puedes elegir pago en tienda; la transferencia QR no está disponible por ahora.
+              }
+            </span>
           </div>
         </div>
       }
@@ -150,6 +167,7 @@ import { ImagenService } from '../../core/services/imagen.service';
                       <p class="mt-0.5 text-[11px] text-ink-500">
                         {{ linea.presentacionNombre ?? 'Presentación' }} ·
                         {{ linea.precio | soles }}
+                        <span class="font-semibold text-ink-600">+ IGV</span>
                         @if (linea.unidadMedida) {
                           · {{ linea.factorBase }} {{ linea.unidadMedida }}
                         }
@@ -186,6 +204,7 @@ import { ImagenService } from '../../core/services/imagen.service';
                     <div class="flex items-center justify-between gap-3 sm:w-28 sm:flex-col sm:items-end sm:gap-1">
                       <p class="text-[14px] font-bold tabular-nums text-ink-900">
                         {{ linea.precio * linea.cantidad | soles }}
+                        <span class="text-[9px] font-semibold text-ink-400">+ IGV</span>
                       </p>
                       <button
                         type="button"
@@ -198,6 +217,123 @@ import { ImagenService } from '../../core/services/imagen.service';
                   </li>
                 }
               </ul>
+            </div>
+
+            <!-- N10: datos de entrega y comprobante -->
+            <div class="card mt-4 p-5 sm:p-6">
+              <h2 class="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-ink-900">
+                <app-icon name="truck" [tamano]="15" class="text-brand-600" />
+                Entrega y comprobante
+              </h2>
+
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label
+                  class="flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 transition"
+                  [class]="
+                    modoEntrega() === 'RECOJO'
+                      ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20'
+                      : 'border-ink-200 hover:border-ink-300'
+                  "
+                >
+                  <input
+                    type="radio"
+                    name="modoEntrega"
+                    class="mt-0.5 accent-brand-700"
+                    [checked]="modoEntrega() === 'RECOJO'"
+                    (change)="modoEntrega.set('RECOJO'); errorCheckout.set(null)"
+                  />
+                  <span>
+                    <span class="block text-[13px] font-semibold text-ink-900">Recojo en tienda</span>
+                    <span class="mt-0.5 block text-[11px] leading-relaxed text-ink-500">
+                      Sin costo de envío.
+                    </span>
+                  </span>
+                </label>
+
+                <label
+                  class="flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 transition"
+                  [class]="
+                    modoEntrega() === 'ENVIO'
+                      ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20'
+                      : 'border-ink-200 hover:border-ink-300'
+                  "
+                >
+                  <input
+                    type="radio"
+                    name="modoEntrega"
+                    class="mt-0.5 accent-brand-700"
+                    [checked]="modoEntrega() === 'ENVIO'"
+                    (change)="modoEntrega.set('ENVIO'); errorCheckout.set(null)"
+                  />
+                  <span>
+                    <span class="block text-[13px] font-semibold text-ink-900">Envío a domicilio</span>
+                    <span class="mt-0.5 block text-[11px] leading-relaxed text-ink-500">
+                      El costo de envío lo calcula el servidor al confirmar.
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              @if (modoEntrega() === 'ENVIO') {
+                <div class="mt-4">
+                  <label for="direccionEntrega" class="label">Dirección de entrega *</label>
+                  <input
+                    id="direccionEntrega"
+                    type="text"
+                    class="field"
+                    maxlength="255"
+                    autocomplete="street-address"
+                    placeholder="Av., calle, número, distrito y referencia"
+                    [ngModel]="direccionEntrega()"
+                    (ngModelChange)="direccionEntrega.set($event); errorCheckout.set(null)"
+                  />
+                </div>
+              }
+
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label for="tipoComprobante" class="label">Comprobante *</label>
+                  <select
+                    id="tipoComprobante"
+                    class="field"
+                    [ngModel]="tipoComprobante()"
+                    (ngModelChange)="cambiarComprobante($event)"
+                  >
+                    <option value="BOLETA">Boleta (DNI)</option>
+                    <option value="FACTURA">Factura (RUC)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="documentoReceptor" class="label">
+                    {{ tipoComprobante() === 'FACTURA' ? 'RUC *' : 'DNI *' }}
+                  </label>
+                  <input
+                    id="documentoReceptor"
+                    type="text"
+                    inputmode="numeric"
+                    class="field tabular-nums"
+                    [attr.maxlength]="tipoComprobante() === 'FACTURA' ? 11 : 8"
+                    [placeholder]="tipoComprobante() === 'FACTURA' ? '11 dígitos' : '8 dígitos'"
+                    [ngModel]="documentoReceptor()"
+                    (ngModelChange)="documentoReceptor.set($event); errorCheckout.set(null)"
+                  />
+                </div>
+              </div>
+
+              @if (tipoComprobante() === 'FACTURA') {
+                <div class="mt-4">
+                  <label for="razonSocial" class="label">Razón social *</label>
+                  <input
+                    id="razonSocial"
+                    type="text"
+                    class="field"
+                    maxlength="200"
+                    placeholder="Nombre o razón social de la empresa"
+                    [ngModel]="razonSocial()"
+                    (ngModelChange)="razonSocial.set($event); errorCheckout.set(null)"
+                  />
+                </div>
+              }
             </div>
 
             <div class="mt-4 flex items-start gap-2.5 rounded-xl border border-ink-200/70 bg-white px-4 py-3">
@@ -220,13 +356,19 @@ import { ImagenService } from '../../core/services/imagen.service';
               <div class="px-6 py-5">
                 <dl class="space-y-2.5 text-[13px]">
                   <div class="flex justify-between text-ink-600">
-                    <dt>Subtotal</dt>
+                    <dt>Subtotal (sin IGV)</dt>
                     <dd class="tabular-nums">{{ carrito.subtotal() | soles }}</dd>
                   </div>
                   <div class="flex justify-between text-ink-600">
                     <dt>IGV (18 %)</dt>
                     <dd class="tabular-nums">{{ carrito.igv() | soles }}</dd>
                   </div>
+                  @if (modoEntrega() === 'ENVIO') {
+                    <div class="flex justify-between text-ink-600">
+                      <dt>Envío</dt>
+                      <dd class="text-[11px] text-ink-400">Se calcula al confirmar</dd>
+                    </div>
+                  }
                   <div class="flex items-baseline justify-between border-t border-ink-200 pt-3">
                     <dt class="text-[13px] font-bold text-ink-900">Total</dt>
                     <dd class="font-display text-[24px] font-semibold leading-none tabular-nums text-ink-900">
@@ -234,6 +376,13 @@ import { ImagenService } from '../../core/services/imagen.service';
                     </dd>
                   </div>
                 </dl>
+
+                @if (errorCheckout()) {
+                  <div class="mt-4 flex items-start gap-2 rounded-xl border border-danger-200 bg-danger-50/80 px-3.5 py-2.5">
+                    <app-icon name="alert" [tamano]="14" class="mt-0.5 shrink-0 text-danger-700" />
+                    <p class="text-[11px] leading-relaxed text-danger-800">{{ errorCheckout() }}</p>
+                  </div>
+                }
 
                 <button
                   type="button"
@@ -251,21 +400,35 @@ import { ImagenService } from '../../core/services/imagen.service';
                 </button>
 
                 <p class="mt-3 text-center text-[10px] leading-relaxed text-ink-400">
-                  El total final lo calcula el servidor con los precios vigentes.
+                  El total final lo calcula el servidor con los precios vigentes
+                  @if (modoEntrega() === 'ENVIO') {
+                    más el costo de envío
+                  }.
                 </p>
 
                 <div class="mt-4 space-y-2 border-t border-ink-100 pt-4">
                   <p class="text-[10px] font-bold uppercase tracking-wider text-ink-400">
                     Formas de pago disponibles
                   </p>
-                  <div class="flex items-center gap-2 text-[11px] text-ink-600">
-                    <app-icon name="qr" [tamano]="13" class="text-brand-700" />
-                    Transferencia QR (verificación del abono)
-                  </div>
-                  <div class="flex items-center gap-2 text-[11px] text-ink-600">
-                    <app-icon name="wallet" [tamano]="13" class="text-brand-700" />
-                    Pago en tienda (queda NO PAGADO hasta caja)
-                  </div>
+                  @for (metodo of metodosVisibles(); track metodo.codigo) {
+                    <div class="flex items-center gap-2 text-[11px] text-ink-600">
+                      <app-icon
+                        [name]="metodo.codigo === 'TRANSFERENCIA_QR' ? 'qr' : 'wallet'"
+                        [tamano]="13"
+                        class="text-brand-700"
+                      />
+                      @if (metodo.codigo === 'TRANSFERENCIA_QR') {
+                        Transferencia QR (verificación del abono)
+                      } @else {
+                        Pago en tienda (queda NO PAGADO hasta caja)
+                      }
+                    </div>
+                  }
+                  @if (!qrDisponible()) {
+                    <p class="text-[10px] leading-relaxed text-ink-400">
+                      La transferencia QR no está disponible por ahora; puedes pagar en tienda.
+                    </p>
+                  }
                 </div>
               </div>
             </div>
@@ -275,15 +438,138 @@ import { ImagenService } from '../../core/services/imagen.service';
     </div>
   `,
 })
-export class CarritoPage {
+export class CarritoPage implements OnInit {
   readonly carrito = inject(CarritoService);
   readonly img = inject(ImagenService);
   private readonly pedidoService = inject(PedidoService);
+  private readonly productoService = inject(ProductoService);
   private readonly notify = inject(NotificationService);
   private readonly confirm = inject(ConfirmService);
 
   readonly enviando = signal(false);
   readonly pedidoCreado = signal<Pedido | null>(null);
+
+  // N10: entrega y comprobante.
+  readonly modoEntrega = signal<ModoEntrega>('RECOJO');
+  readonly direccionEntrega = signal('');
+  readonly tipoComprobante = signal<TipoComprobante>('BOLETA');
+  readonly documentoReceptor = signal('');
+  readonly razonSocial = signal('');
+  readonly errorCheckout = signal<string | null>(null);
+
+  // S1/C4: el servidor decide si la transferencia QR está disponible.
+  readonly qrDisponible = signal(true);
+  readonly metodosPago = signal<MetodoPagoDisponible[]>([]);
+
+  /** Métodos que se muestran en el resumen (QR solo si está disponible). */
+  readonly metodosVisibles = computed<MetodoPagoDisponible[]>(() => {
+    const metodos = this.metodosPago();
+    if (metodos.length > 0) {
+      return metodos.filter(
+        (metodo) =>
+          metodo.codigo !== 'TRANSFERENCIA_QR' || (this.qrDisponible() && metodo.disponible),
+      );
+    }
+    return [
+      { codigo: 'PAGO_EN_TIENDA', disponible: true, descripcion: null },
+      ...(this.qrDisponible()
+        ? [{ codigo: 'TRANSFERENCIA_QR', disponible: true, descripcion: null }]
+        : []),
+    ];
+  });
+
+  ngOnInit(): void {
+    this.reconciliarCarrito();
+    this.cargarMetodosPago();
+  }
+
+  /** F3: contrasta el carrito con el catálogo vigente antes de confirmar. */
+  private reconciliarCarrito(): void {
+    if (this.carrito.vacio()) {
+      return;
+    }
+    this.productoService.listar().subscribe({
+      next: (productos) => {
+        if (this.carrito.vacio() || this.pedidoCreado()) {
+          return;
+        }
+        const cambios = this.carrito.reconciliarConCatalogo(productos);
+        const detalles: string[] = [];
+        if (cambios.actualizadas > 0) {
+          detalles.push(
+            `${cambios.actualizadas} ${
+              cambios.actualizadas === 1 ? 'producto actualizado' : 'productos actualizados'
+            } con precio o stock vigente`,
+          );
+        }
+        if (cambios.retiradas > 0) {
+          detalles.push(
+            `${cambios.retiradas} ${
+              cambios.retiradas === 1 ? 'producto retirado' : 'productos retirados'
+            } por falta de stock o disponibilidad`,
+          );
+        }
+        if (detalles.length > 0) {
+          this.notify.info(`Carrito actualizado: ${detalles.join('; ')}.`);
+        }
+      },
+      error: () => {
+        // Sin catálogo el backend igual valida stock y precios al confirmar.
+      },
+    });
+  }
+
+  private cargarMetodosPago(): void {
+    this.pedidoService.metodosPago().subscribe({
+      next: (respuesta) => {
+        this.metodosPago.set(respuesta.metodos);
+        this.qrDisponible.set(respuesta.transferenciaQrDisponible);
+      },
+      error: () => {
+        // El resumen usa el fallback; el servidor sigue siendo la fuente de verdad.
+      },
+    });
+  }
+
+  cambiarComprobante(valor: string): void {
+    this.tipoComprobante.set(valor === 'FACTURA' ? 'FACTURA' : 'BOLETA');
+    this.documentoReceptor.set('');
+    this.razonSocial.set('');
+    this.errorCheckout.set(null);
+  }
+
+  private validar(): string | null {
+    if (this.modoEntrega() === 'ENVIO') {
+      const direccion = this.direccionEntrega().trim();
+      if (!direccion) {
+        return 'Ingresa la dirección de entrega para el envío a domicilio.';
+      }
+      if (direccion.length > 255) {
+        return 'La dirección no puede superar 255 caracteres.';
+      }
+    }
+
+    const tipo = this.tipoComprobante();
+    const documento = this.documentoReceptor().trim();
+    if (tipo === 'BOLETA') {
+      if (!/^\d{8}$/.test(documento)) {
+        return 'La boleta requiere un DNI de 8 dígitos en el documento del receptor.';
+      }
+    } else {
+      if (!/^\d{11}$/.test(documento)) {
+        return 'La factura requiere un RUC de 11 dígitos en el documento del receptor.';
+      }
+      const razon = this.razonSocial().trim();
+      if (!razon) {
+        return 'Ingresa la razón social para la factura.';
+      }
+      if (razon.length > 200) {
+        return 'La razón social no puede superar 200 caracteres.';
+      }
+    }
+
+    return null;
+  }
 
   async vaciar(): Promise<void> {
     const confirmado = await this.confirm.confirmar({
@@ -303,12 +589,26 @@ export class CarritoPage {
       return;
     }
 
+    const error = this.validar();
+    if (error) {
+      this.errorCheckout.set(error);
+      return;
+    }
+    this.errorCheckout.set(null);
+
+    const modo = this.modoEntrega();
+    const tipo = this.tipoComprobante();
     const request: PedidoRequest = {
       items: this.carrito.lineas().map((linea) => ({
         productoId: linea.productoId,
         cantidad: linea.cantidad,
         presentacionId: linea.presentacionId,
       })),
+      modoEntrega: modo,
+      direccionEntrega: modo === 'ENVIO' ? this.direccionEntrega().trim() : undefined,
+      tipoComprobante: tipo,
+      documentoReceptor: this.documentoReceptor().trim(),
+      razonSocial: tipo === 'FACTURA' ? this.razonSocial().trim() : undefined,
     };
 
     this.enviando.set(true);
@@ -320,8 +620,11 @@ export class CarritoPage {
         this.carrito.vaciar();
         this.notify.exito(`Pedido #${pedido.id} registrado. Ahora elige cómo pagar.`);
       },
-      error: () => {
+      error: (err: { error?: { message?: string } }) => {
         this.enviando.set(false);
+        if (err?.error?.message) {
+          this.errorCheckout.set(err.error.message);
+        }
       },
     });
   }
@@ -334,6 +637,8 @@ export class CarritoPage {
  *  - Nunca se muestra "Pagado" hasta que el backend devuelva COMPLETADO.
  *  - PAGO_EN_TIENDA siempre se presenta como NO PAGADO hasta caja.
  *  - Los montos vienen del servidor; el formulario solo declara el comprobante.
+ *  - S1/C4: la transferencia QR solo se ofrece cuando GET /api/pagos/metodos
+ *    reporta transferenciaQrDisponible = true.
  */
 @Component({
   selector: 'app-pedidos-page',
@@ -458,11 +763,51 @@ export class CarritoPage {
                   }
                 </ul>
 
+                <!-- N10: entrega y comprobante -->
+                @if (pedido.modoEntrega || pedido.tipoComprobante) {
+                  <div class="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
+                    @if (pedido.modoEntrega) {
+                      <span class="inline-flex max-w-full items-center gap-1 rounded-lg bg-ink-50 px-2 py-1">
+                        <app-icon name="truck" [tamano]="11" />
+                        <span class="break-words">
+                          {{ pedido.modoEntrega === 'ENVIO' ? 'Envío a domicilio' : 'Recojo en tienda' }}
+                          @if (pedido.direccionEntrega) {
+                            · {{ pedido.direccionEntrega }}
+                          }
+                        </span>
+                      </span>
+                    }
+                    @if (pedido.tipoComprobante) {
+                      <span class="inline-flex max-w-full items-center gap-1 rounded-lg bg-ink-50 px-2 py-1">
+                        <app-icon name="file-text" [tamano]="11" />
+                        <span class="break-words">
+                          {{ pedido.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta' }}
+                          @if (pedido.documentoReceptor) {
+                            · {{ pedido.documentoReceptor }}
+                          }
+                          @if (pedido.razonSocial) {
+                            · {{ pedido.razonSocial }}
+                          }
+                        </span>
+                      </span>
+                    }
+                    @if (pedido.estadoPedido === 'CANCELADO' && pedido.canceladoEn) {
+                      <span class="inline-flex items-center gap-1 rounded-lg bg-danger-50 px-2 py-1 text-danger-700">
+                        <app-icon name="clock" [tamano]="11" />
+                        Cancelado el {{ pedido.canceladoEn | fecha }}
+                      </span>
+                    }
+                  </div>
+                }
+
                 <div
                   class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-ink-100 pt-3 text-[11px] text-ink-500"
                 >
-                  <span>Subtotal: <strong class="font-semibold tabular-nums text-ink-700">{{ pedido.subtotal | soles }}</strong></span>
+                  <span>Subtotal (sin IGV): <strong class="font-semibold tabular-nums text-ink-700">{{ pedido.subtotal | soles }}</strong></span>
                   <span>IGV: <strong class="font-semibold tabular-nums text-ink-700">{{ pedido.igv | soles }}</strong></span>
+                  @if ((pedido.costoEnvio ?? 0) > 0) {
+                    <span>Envío: <strong class="font-semibold tabular-nums text-ink-700">{{ pedido.costoEnvio | soles }}</strong></span>
+                  }
                   <span>Total: <strong class="font-semibold tabular-nums text-ink-900">{{ pedido.total | soles }}</strong></span>
                   @if (pedido.modalidadPago) {
                     <span>Modalidad: <strong class="font-semibold text-ink-700">{{ pedido.modalidadPago | modalidadPago }}</strong></span>
@@ -517,11 +862,11 @@ export class CarritoPage {
                   <div class="mt-4 flex flex-wrap gap-2">
                     @if (pedido.estadoPedido === 'PENDIENTE' && puedePagar(pedido)) {
                       <button type="button" class="btn-primary btn-sm" (click)="abrirPago(pedido)">
-                        <app-icon name="wallet" [tamano]="14" />
+                        <app-icon [name]="qrDisponible() ? 'wallet' : 'banknote'" [tamano]="14" />
                         @if (pedido.pago?.estadoPago === 'RECHAZADO' || pedido.pago?.estadoPago === 'EXPIRADO') {
                           Pagar el monto exacto
                         } @else if (pedido.pago?.estadoPago === 'PENDIENTE') {
-                          Ver QR de pago
+                          {{ pedido.pago?.metodoPago === 'PAGO_EN_TIENDA' ? 'Ver pago en tienda' : 'Ver QR de pago' }}
                         } @else {
                           Pagar pedido
                         }
@@ -573,25 +918,41 @@ export class CarritoPage {
           @if (!intencion()) {
             <div class="space-y-4">
               <div class="grid gap-2.5">
-                <button
-                  type="button"
-                  class="flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition"
-                  [class]="modalidad() === 'TRANSFERENCIA_QR'
-                    ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20'
-                    : 'border-ink-200 hover:border-ink-300 hover:bg-ink-50'"
-                  (click)="modalidad.set('TRANSFERENCIA_QR')"
-                >
-                  <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white">
-                    <app-icon name="qr" [tamano]="17" />
-                  </span>
-                  <span class="min-w-0">
-                    <span class="block text-[13px] font-semibold text-ink-900">Transferencia QR</span>
-                    <span class="mt-0.5 block text-[11px] leading-relaxed text-ink-500">
-                      El sistema genera un QR único con el monto exacto. Escanéalo, transfiere y
-                      declara el número de operación.
+                @if (qrDisponible()) {
+                  <button
+                    type="button"
+                    class="flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition"
+                    [class]="modalidad() === 'TRANSFERENCIA_QR'
+                      ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600/20'
+                      : 'border-ink-200 hover:border-ink-300 hover:bg-ink-50'"
+                    (click)="modalidad.set('TRANSFERENCIA_QR')"
+                  >
+                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-white">
+                      <app-icon name="qr" [tamano]="17" />
                     </span>
-                  </span>
-                </button>
+                    <span class="min-w-0">
+                      <span class="block text-[13px] font-semibold text-ink-900">Transferencia QR</span>
+                      <span class="mt-0.5 block text-[11px] leading-relaxed text-ink-500">
+                        El sistema genera un QR único con el monto exacto. Escanéalo, transfiere y
+                        declara el número de operación.
+                      </span>
+                    </span>
+                  </button>
+                } @else {
+                  <div class="flex items-start gap-3 rounded-xl border border-dashed border-ink-200 bg-ink-50/60 px-4 py-3.5">
+                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-200 text-ink-500">
+                      <app-icon name="qr" [tamano]="17" />
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block text-[13px] font-semibold text-ink-600">
+                        Transferencia QR no disponible
+                      </span>
+                      <span class="mt-0.5 block text-[11px] leading-relaxed text-ink-500">
+                        Por ahora solo puedes pagar en tienda. Elige pago en tienda para continuar.
+                      </span>
+                    </span>
+                  </div>
+                }
 
                 <button
                   type="button"
@@ -874,6 +1235,9 @@ export class PedidosPage implements OnInit, OnDestroy {
   readonly pedidos = signal<(Pedido & { calificado?: boolean })[]>([]);
   readonly cargando = signal(true);
 
+  // S1/C4: transferencia QR solo si el servidor la reporta disponible.
+  readonly qrDisponible = signal(true);
+
   // Estado del modal de pago
   readonly pedidoPago = signal<Pedido | null>(null);
   readonly modalidad = signal<ModalidadPago>('TRANSFERENCIA_QR');
@@ -900,11 +1264,26 @@ export class PedidosPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargar();
+    this.cargarMetodosPago();
   }
 
   ngOnDestroy(): void {
     this.detenerTemporizadores();
     this.liberarObjectUrl();
+  }
+
+  private cargarMetodosPago(): void {
+    this.pedidoService.metodosPago().subscribe({
+      next: (respuesta) => {
+        this.qrDisponible.set(respuesta.transferenciaQrDisponible);
+        if (!respuesta.transferenciaQrDisponible && this.modalidad() === 'TRANSFERENCIA_QR') {
+          this.modalidad.set('PAGO_EN_TIENDA');
+        }
+      },
+      error: () => {
+        // Si el endpoint no responde, el backend sigue validando al crear la intención.
+      },
+    });
   }
 
   claseEstado(estado: string): string {
@@ -981,11 +1360,25 @@ export class PedidosPage implements OnInit, OnDestroy {
     this.codigoOperacion.set('');
     this.montoDeclarado.set(null);
 
-    // Si ya existe un pago PENDIENTE con QR vigente, se retoma.
+    const qr = this.qrDisponible();
     const pago = pedido.pago;
-    if (pago && pago.estadoPago === 'PENDIENTE' && pago.referenciaQr) {
-      this.modalidad.set((pago.metodoPago as ModalidadPago) ?? 'TRANSFERENCIA_QR');
+
+    // Si ya existe un pago PENDIENTE con QR vigente y el QR está disponible, se retoma.
+    if (
+      qr &&
+      pago &&
+      pago.estadoPago === 'PENDIENTE' &&
+      pago.referenciaQr &&
+      pago.metodoPago === 'TRANSFERENCIA_QR'
+    ) {
+      this.modalidad.set('TRANSFERENCIA_QR');
       this.cargarQrExistente(pedido.id, pago);
+      return;
+    }
+
+    // Sin QR disponible, o con un pago en tienda pendiente, la modalidad es caja.
+    if (!qr) {
+      this.modalidad.set('PAGO_EN_TIENDA');
       return;
     }
 
@@ -1020,9 +1413,9 @@ export class PedidosPage implements OnInit, OnDestroy {
         this.iniciarPolling(pedidoId);
       },
       error: () => {
-        // Si el QR venció, se ofrece regenerarlo.
+        // Si el QR venció o ya no está disponible, se ofrece regenerarlo solo si hay QR.
         this.intencion.set(null);
-        this.modalidad.set('TRANSFERENCIA_QR');
+        this.modalidad.set(this.qrDisponible() ? 'TRANSFERENCIA_QR' : 'PAGO_EN_TIENDA');
       },
     });
   }
@@ -1030,6 +1423,12 @@ export class PedidosPage implements OnInit, OnDestroy {
   crearIntencion(): void {
     const pedido = this.pedidoPago();
     if (!pedido || this.procesandoPago()) {
+      return;
+    }
+
+    // S1/C4: nunca se pide una intención QR si el servidor la reporta deshabilitada.
+    if (this.modalidad() === 'TRANSFERENCIA_QR' && !this.qrDisponible()) {
+      this.modalidad.set('PAGO_EN_TIENDA');
       return;
     }
 
@@ -1057,6 +1456,10 @@ export class PedidosPage implements OnInit, OnDestroy {
         },
         error: (err: { error?: ApiError }) => {
           this.procesandoPago.set(false);
+          if (err?.error?.motivo === 'TRANSFERENCIA_QR_NO_DISPONIBLE') {
+            this.qrDisponible.set(false);
+            this.modalidad.set('PAGO_EN_TIENDA');
+          }
           this.errorPago.set(err?.error?.message ?? 'No se pudo iniciar el pago.');
           this.errorDetalle.set(err?.error ?? null);
         },
@@ -1065,7 +1468,7 @@ export class PedidosPage implements OnInit, OnDestroy {
 
   regenerarQr(): void {
     const pedido = this.pedidoPago();
-    if (!pedido) {
+    if (!pedido || !this.qrDisponible()) {
       return;
     }
     this.intencion.set(null);
@@ -1123,6 +1526,9 @@ export class PedidosPage implements OnInit, OnDestroy {
             this.errorPago.set('El QR expiró. Regenera uno nuevo para continuar.');
           } else if (detalle?.motivo === 'CODIGO_DUPLICADO') {
             this.errorPago.set('Ese número de operación ya fue registrado.');
+          } else if (detalle?.motivo === 'TRANSFERENCIA_QR_NO_DISPONIBLE') {
+            this.qrDisponible.set(false);
+            this.errorPago.set('La transferencia QR no está disponible. Elige pago en tienda.');
           } else {
             this.errorPago.set(detalle?.message ?? 'No se pudo declarar el pago.');
           }

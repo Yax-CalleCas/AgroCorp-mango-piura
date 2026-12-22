@@ -1,7 +1,10 @@
 # AgroCorp Piura — Documentación de diseño funcional, UX/UI y dominio agrícola
 
 > Ámbito de esta carpeta: diseño de producto. Aquí no vive código fuente.
-> Fuente de verdad del estado actual: inspección del repo (`agricultura/`, `frontend/`, `AUTO-AUDITORIA.md`) al 2026-12-12.
+> Fuente de verdad del estado actual: inspección del repo (`agricultura/`,
+> `frontend/`, `AUTO-AUDITORIA.md`, `agricultura/README.md`) al **2026-12-21**,
+> tras la remediación de la auditoría externa. La matriz histórica BR-* sigue
+> en `AUTO-AUDITORIA.md` §1–§7 y el estado de la remediación en su §8.
 
 ## 1. Objetivo
 
@@ -18,17 +21,28 @@ entregado: backend completo + frontend de pagos y login") y
 
 | Capa | Estado evidenciado | Evidencia |
 |---|---|---|
-| Catálogo mango Piura | **Existe** | Variedades Kent/Edward/Haden, etapas Kent/Edward/Haden, 5 plagas y 7 insumos en `agricultura/src/main/java/com/mango/agricultura/config/DataSeeder.java:124-245` |
-| Pedidos + pagos QR + conciliación | **Existe (backend)** | BR-P01…BR-P26 `CUMPLE/PARCIAL` en `AUTO-AUDITORIA.md:13-42`; endpoints en `agricultura/README.md:161-191` |
-| Auth con bloqueo progresivo | **Existe (backend)** | BR-A01…BR-A16 en `AUTO-AUDITORIA.md:46-65` |
-| Mensajería RabbitMQ/outbox/DLQ | **Existe (backend)** | BR-M01…BR-M16 en `AUTO-AUDITORIA.md:69-87` |
-| Frontend público + admin catálogo | **Existe** | Rutas en `frontend/src/app/app.routes.ts:11-153` |
-| UI admin de pagos/auth/DLQ | **Pendiente** | `agricultura/README.md:332-342`; `AUTO-AUDITORIA.md:178-190` |
+| Catálogo mango Piura | **Existe** | Variedades Kent/Edward/Haden, etapas Kent/Edward/Haden, 5 plagas y 7 insumos en `agricultura/src/main/java/com/mango/agricultura/config/DataSeeder.java` |
+| Pedidos + pagos QR + conciliación | **Existe (backend y UI admin)** | `AUTO-AUDITORIA.md` §1–§2 y §8; endpoints y flujo en `agricultura/README.md` §4; panel `/admin/pagos` y `/admin/caja` en `frontend/README.md` |
+| Auth con bloqueo progresivo | **Existe (backend y UI de login)** | BR-A01…BR-A16 en `AUTO-AUDITORIA.md` §3; 401/429 con intentos y cuenta regresiva en `frontend/src/app/features/auth/auth.pages.ts` |
+| Mensajería RabbitMQ/outbox/DLQ | **Existe (backend)** | BR-M01…BR-M16 en `AUTO-AUDITORIA.md` §4 |
+| Frontend público + panel admin por roles | **Existe** | Rutas y guards en `frontend/src/app/app.routes.ts`; roles en `frontend/README.md` |
+| UI admin de cuentas bloqueadas, DLQ y páginas legales | **Pendiente** | Endpoints de bloqueo/DLQ en el backend; faltan componentes/rutas. Las páginas legales/RUC requieren datos reales (`agricultura/README.md` §3.5 y §7) |
 | Dominio de campo: campaña, parcela, riego, fertilización aplicada, monitoreo, cosecha | **No existe** | No hay entidades `Campana/Parcela/RegistroCampo` en `agricultura/src/main/java/com/mango/agricultura/model/`; solo catálogo de referencia |
 
 **Conclusión de diseño:** el ~10% es el avance *del dominio de campo* sobre el
 total de la plataforma agrícola. La base comercial es reutilizable; el diseño
 nuevo se concentra en campo, no en rehacer pagos.
+
+**Nota de remediación (2026-12-21):** la auditoría externa detectó fallas de
+lógica en pedidos/pagos, configuración y migraciones; se corrigieron y
+documentaron con evidencia en `AUTO-AUDITORIA.md` §8 y `agricultura/README.md`.
+En particular: el job de expiración ya cancela pedidos impagos, los pagos QR
+declarados ya no vencen a los 15 minutos, un webhook no revive pedidos
+cancelados, se añadió la migración Flyway `V1`, se endurecieron roles/secretos
+y se implementaron las pantallas admin de conciliación y caja. Siguen
+pendientes explícitos: integración bancaria/correo reales, UI de cuentas
+bloqueadas/DLQ, páginas legales/RUC y la ejecución de las pruebas de
+integración con Docker activo.
 
 ## 3. Alcance
 
@@ -66,10 +80,11 @@ Pedido (compra de insumo) ──────────────────
 
 ## 6. Pantallas o componentes clave (resumen)
 
-- Público: inicio, variedades, insumos, asesoramiento, login/registro (`frontend/src/app/app.routes.ts:75-121`).
-- Cliente/productor: carrito, pedidos/pago QR, perfil, chat (`frontend/src/app/app.routes.ts:122-148`).
+- Público: inicio, variedades, insumos, asesoramiento, login/registro (`frontend/src/app/app.routes.ts`).
+- Cliente/productor: carrito/checkout (entrega y comprobante N10), pedidos/pago QR o tienda, perfil, chat (`frontend/src/app/app.routes.ts`).
 - **Proyectado campo:** Mis parcelas, Campaña activa, Registrar riego/aplicación/monitoreo, Cosecha, Resumen de campaña.
-- Admin: dashboard, insumos, variedades, etapas, plagas, pedidos, usuarios, calificaciones (`frontend/src/app/app.routes.ts:19-67`) + UI pendiente de conciliación/cuentas bloqueadas/DLQ.
+- Admin (`/admin`, según rol): dashboard, insumos, variedades, etapas, plagas, caja de tienda, conciliación de pagos, pedidos, usuarios y calificaciones (`frontend/src/app/app.routes.ts`). El rol `AGRONOMO` accede solo al catálogo técnico; `CAJERO`, solo a caja.
+- **Pendiente UI admin/documentación:** cuentas bloqueadas, monitoreo DLQ y páginas legales/RUC visibles (no implementadas; ver `agricultura/README.md` §7 y `frontend/README.md`).
 
 ## 7. Reglas de negocio rectoras
 

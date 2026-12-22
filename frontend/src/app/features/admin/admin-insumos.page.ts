@@ -3,6 +3,7 @@ import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { ProductoService } from '../../core/services/producto.service';
 import { CatalogoService } from '../../core/services/producto.service';
 import { ImagenService } from '../../core/services/imagen.service';
+import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import {
   CategoriaInsumo,
@@ -66,12 +67,23 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
               aria-label="Buscar producto"
             />
           </div>
-          <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()">
-            <app-icon name="plus" [tamano]="15" />
-            Nuevo insumo
-          </button>
+          @if (esAdmin()) {
+            <button type="button" class="btn-primary btn-sm" (click)="abrirCrear()">
+              <app-icon name="plus" [tamano]="15" />
+              Nuevo insumo
+            </button>
+          } @else {
+            <span class="badge-neutral">Edición técnica · AGRÓNOMO</span>
+          }
         </div>
       </div>
+
+      @if (!esAdmin()) {
+        <div class="rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-[12px] text-brand-900">
+          Tu rol edita datos técnicos, regulación y documentos del insumo. El precio, el stock y
+          las presentaciones comerciales son exclusivos de un ADMIN.
+        </div>
+      }
 
       @if (cargando()) {
         <div class="table-wrap p-5">
@@ -87,9 +99,11 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
           mensaje="Registra el primer insumo para comenzar a operar el catálogo."
           icono="flask"
         >
-          <button type="button" class="btn-primary mt-2" (click)="abrirCrear()">
-            Crear insumo
-          </button>
+          @if (esAdmin()) {
+            <button type="button" class="btn-primary mt-2" (click)="abrirCrear()">
+              Crear insumo
+            </button>
+          }
         </app-empty-state>
       } @else {
         <div class="table-wrap">
@@ -203,6 +217,13 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
       (cerrar)="cerrarModal()"
     >
       <form class="space-y-5" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+        @if (!esAdmin()) {
+          <div class="rounded-xl border border-warn-200 bg-warn-50/70 px-4 py-3 text-[12px] text-warn-900">
+            Editas el insumo como AGRÓNOMO. Precio, stock y presentaciones se envían sin cambios;
+            solo un ADMIN puede modificarlos.
+          </div>
+        }
+
         <!-- Imagen -->
         <div>
           <span class="label">Imagen del insumo</span>
@@ -320,6 +341,8 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
               min="0"
               class="field tabular-nums"
               [class.field-invalid]="invalido('precio')"
+              [class.bg-ink-50]="!esAdmin()"
+              [readOnly]="!esAdmin()"
               formControlName="precio"
             />
             @if (invalido('precio')) {
@@ -327,6 +350,8 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
                 <app-icon name="alert" [tamano]="12" />
                 Ingresa un precio válido (≥ 0).
               </p>
+            } @else if (!esAdmin()) {
+              <p class="hint">Solo ADMIN puede cambiar el precio.</p>
             }
           </div>
 
@@ -336,37 +361,49 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
               id="stock"
               type="number"
               min="0"
+              step="0.001"
               class="field tabular-nums"
               [class.field-invalid]="invalido('stock')"
+              [class.bg-ink-50]="!esAdmin()"
+              [readOnly]="!esAdmin()"
               formControlName="stock"
             />
             @if (invalido('stock')) {
               <p class="hint-error">
                 <app-icon name="alert" [tamano]="12" />
-                El stock debe ser un entero ≥ 0.
+                El stock debe ser un número ≥ 0.
               </p>
+            } @else if (!esAdmin()) {
+              <p class="hint">Solo ADMIN puede cambiar el stock.</p>
             }
           </div>
 
-          <div class="sm:col-span-2">
+          <fieldset class="sm:col-span-2" [disabled]="!esAdmin()" [class.opacity-60]="!esAdmin()">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="label !mb-0">Presentaciones comerciales</span>
               <div class="flex flex-wrap gap-2">
                 <button
                   type="button"
                   class="btn-secondary btn-sm"
-                  [disabled]="!editando()"
+                  [disabled]="!esAdmin() || !editando()"
                   [attr.title]="
-                    editando()
-                      ? 'Genera sacos o bolsas, frascos o bidones, sobres según la categoría'
-                      : 'Guarda el insumo para generar sus presentaciones'
+                    !esAdmin()
+                      ? 'Solo ADMIN puede gestionar las presentaciones comerciales'
+                      : editando()
+                        ? 'Genera sacos o bolsas, frascos o bidones, sobres según la categoría'
+                        : 'Guarda el insumo para generar sus presentaciones'
                   "
                   (click)="generarPresentaciones()"
                 >
                   <app-icon name="sparkles" [tamano]="13" />
                   Generar sugeridas
                 </button>
-                <button type="button" class="btn-secondary btn-sm" (click)="agregarPresentacion()">
+                <button
+                  type="button"
+                  class="btn-secondary btn-sm"
+                  [disabled]="!esAdmin()"
+                  (click)="agregarPresentacion()"
+                >
                   <app-icon name="plus" [tamano]="13" />
                   Añadir
                 </button>
@@ -375,6 +412,9 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
             <p class="hint mt-1">
               Cada formato indica cuántas unidades base
               ({{ form.controls.unidadMedida.value || 'kg / L' }}) contiene y su precio de venta.
+              @if (!esAdmin()) {
+                Solo ADMIN puede modificarlos.
+              }
             </p>
 
             @if (presentaciones().length > 0) {
@@ -432,7 +472,7 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
                 </p>
               }
             </div>
-          </div>
+          </fieldset>
 
           <div class="sm:col-span-2">
             <label for="descripcion" class="label">Descripción</label>
@@ -443,6 +483,105 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
               formControlName="descripcion"
               placeholder="Uso, beneficios y precauciones del producto..."
             ></textarea>
+          </div>
+
+          <!-- Bloque 4: ficha técnica y datos regulatorios -->
+          <div class="sm:col-span-2 border-t border-ink-100 pt-4">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-500">
+              Ficha técnica y datos regulatorios
+            </p>
+          </div>
+
+          <div>
+            <label for="ingredienteActivo" class="label">Ingrediente activo</label>
+            <input
+              id="ingredienteActivo"
+              type="text"
+              class="field"
+              maxlength="150"
+              formControlName="ingredienteActivo"
+              placeholder="Ej. Imidacloprid"
+            />
+          </div>
+
+          <div>
+            <label for="registroSenasa" class="label">Registro SENASA</label>
+            <input
+              id="registroSenasa"
+              type="text"
+              class="field"
+              maxlength="60"
+              formControlName="registroSenasa"
+              placeholder="Número de registro autorizado"
+            />
+          </div>
+
+          <div>
+            <label for="categoriaToxica" class="label">Categoría tóxica</label>
+            <input
+              id="categoriaToxica"
+              type="text"
+              class="field"
+              maxlength="20"
+              formControlName="categoriaToxica"
+              placeholder="Ej. II, III, IV"
+            />
+          </div>
+
+          <div>
+            <label for="periodoCarenciaDias" class="label">Periodo de carencia (días)</label>
+            <input
+              id="periodoCarenciaDias"
+              type="number"
+              min="0"
+              max="365"
+              step="1"
+              class="field tabular-nums"
+              [class.field-invalid]="invalido('periodoCarenciaDias')"
+              formControlName="periodoCarenciaDias"
+              placeholder="Ej. 7"
+            />
+            @if (invalido('periodoCarenciaDias')) {
+              <p class="hint-error">
+                <app-icon name="alert" [tamano]="12" />
+                Ingresa un número entero entre 0 y 365.
+              </p>
+            }
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="tipoAplicacion" class="label">Tipo de aplicación</label>
+            <input
+              id="tipoAplicacion"
+              type="text"
+              class="field"
+              maxlength="40"
+              formControlName="tipoAplicacion"
+              placeholder="FOLIAR, EDÁFICA, FERTIRRIEGO..."
+            />
+            <p class="hint">Se guarda en mayúsculas y también funciona como filtro del catálogo.</p>
+          </div>
+
+          <div>
+            <span class="label">Ficha técnica (PDF)</span>
+            <app-subir-imagen
+              carpeta="documentos"
+              etiqueta="la ficha técnica"
+              marcador="/img/documentos/ficha-tecnica.pdf"
+              [valor]="form.controls.fichaTecnicaUrl.value"
+              (valorCambiado)="form.controls.fichaTecnicaUrl.setValue($event ?? '')"
+            />
+          </div>
+
+          <div>
+            <span class="label">Hoja de seguridad (PDF)</span>
+            <app-subir-imagen
+              carpeta="documentos"
+              etiqueta="la hoja de seguridad"
+              marcador="/img/documentos/hoja-seguridad.pdf"
+              [valor]="form.controls.hojaSeguridadUrl.value"
+              (valorCambiado)="form.controls.hojaSeguridadUrl.setValue($event ?? '')"
+            />
           </div>
 
           <div class="sm:col-span-2">
@@ -492,11 +631,15 @@ import { ConfirmService } from '../../shared/ui/confirm.service';
 export class AdminInsumosPage implements OnInit {
   private readonly productoService = inject(ProductoService);
   private readonly catalogoService = inject(CatalogoService);
+  private readonly auth = inject(AuthService);
   private readonly notify = inject(NotificationService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
 
   readonly img = inject(ImagenService);
+
+  /** S3: solo ADMIN crea insumos y modifica precio, stock y presentaciones. */
+  readonly esAdmin = this.auth.esAdmin;
 
   readonly productos = signal<ProductoQuimico[]>([]);
   readonly plagas = signal<PlagaEnfermedad[]>([]);
@@ -536,6 +679,13 @@ export class AdminInsumosPage implements OnInit {
     precio: [0, [Validators.required, Validators.min(0)]],
     stock: [0, [Validators.required, Validators.min(0)]],
     imagenUrl: [''],
+    ingredienteActivo: ['', [Validators.maxLength(150)]],
+    registroSenasa: ['', [Validators.maxLength(60)]],
+    categoriaToxica: ['', [Validators.maxLength(20)]],
+    periodoCarenciaDias: [null as number | null, [Validators.min(0), Validators.max(365)]],
+    fichaTecnicaUrl: [''],
+    hojaSeguridadUrl: [''],
+    tipoAplicacion: ['', [Validators.maxLength(40)]],
     plagasIds: [[] as number[]],
   });
 
@@ -571,6 +721,7 @@ export class AdminInsumosPage implements OnInit {
   }
 
   abrirCrear(): void {
+    if (!this.esAdmin()) return;
     this.editando.set(null);
     this.form.reset({
       nombre: '',
@@ -585,6 +736,13 @@ export class AdminInsumosPage implements OnInit {
       precio: 0,
       stock: 0,
       imagenUrl: '',
+      ingredienteActivo: '',
+      registroSenasa: '',
+      categoriaToxica: '',
+      periodoCarenciaDias: null,
+      fichaTecnicaUrl: '',
+      hojaSeguridadUrl: '',
+      tipoAplicacion: '',
       plagasIds: [],
     });
     this.modalAbierto.set(true);
@@ -614,6 +772,13 @@ export class AdminInsumosPage implements OnInit {
       precio: producto.precio,
       stock: producto.stock,
       imagenUrl: producto.imagenUrl ?? '',
+      ingredienteActivo: producto.ingredienteActivo ?? '',
+      registroSenasa: producto.registroSenasa ?? '',
+      categoriaToxica: producto.categoriaToxica ?? '',
+      periodoCarenciaDias: producto.periodoCarenciaDias ?? null,
+      fichaTecnicaUrl: producto.fichaTecnicaUrl ?? '',
+      hojaSeguridadUrl: producto.hojaSeguridadUrl ?? '',
+      tipoAplicacion: producto.tipoAplicacion ?? '',
       plagasIds: producto.plagasIds,
     });
     this.modalAbierto.set(true);
@@ -688,6 +853,16 @@ export class AdminInsumosPage implements OnInit {
     }
 
     const valores = this.form.getRawValue();
+    const existente = this.editando();
+    const esAdmin = this.esAdmin();
+
+    // S3: un AGRONOMO nunca crea ni altera datos comerciales.
+    if (!existente && !esAdmin) {
+      this.notify.error('Solo un administrador puede crear insumos con precio y stock.');
+      return;
+    }
+
+    const carencia = valores.periodoCarenciaDias;
     const request: ProductoRequest = {
       nombre: valores.nombre.trim(),
       tipo: valores.tipo || undefined,
@@ -700,9 +875,27 @@ export class AdminInsumosPage implements OnInit {
       descripcion: valores.descripcion || undefined,
       precio: Number(valores.precio),
       stock: Number(valores.stock),
+      ...(existente?.unidadesPorPresentacion != null
+        ? { unidadesPorPresentacion: Number(existente.unidadesPorPresentacion) }
+        : {}),
       imagenUrl: valores.imagenUrl || undefined,
+      ingredienteActivo: valores.ingredienteActivo.trim() || undefined,
+      registroSenasa: valores.registroSenasa.trim() || undefined,
+      categoriaToxica: valores.categoriaToxica.trim() || undefined,
+      periodoCarenciaDias:
+        carencia === null || carencia === undefined || String(carencia).trim() === ''
+          ? undefined
+          : Number(carencia),
+      fichaTecnicaUrl: valores.fichaTecnicaUrl || undefined,
+      hojaSeguridadUrl: valores.hojaSeguridadUrl || undefined,
+      tipoAplicacion: valores.tipoAplicacion.trim() || undefined,
       plagasIds: valores.plagasIds.map(Number),
-      presentaciones: this.presentaciones()
+    };
+
+    // S3: AGRONOMO omite presentaciones (null = no modificar en backend).
+    // ADMIN envía la lista completa, incluyendo [] para dejar solo la heredada.
+    if (esAdmin) {
+      request.presentaciones = this.presentaciones()
         .filter(
           (presentacion) =>
             presentacion.nombre.trim() !== '' &&
@@ -714,11 +907,10 @@ export class AdminInsumosPage implements OnInit {
           factorBase: Number(presentacion.factorBase),
           precio: Number(presentacion.precio),
           orden: indice + 1,
-        })),
-    };
+        }));
+    }
 
     this.guardando.set(true);
-    const existente = this.editando();
 
     const peticion$ = existente
       ? this.productoService.actualizar(existente.id, request)

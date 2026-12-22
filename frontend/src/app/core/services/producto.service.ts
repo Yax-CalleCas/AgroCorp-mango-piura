@@ -40,6 +40,9 @@ export class ProductoService {
     if (filtros.faseFisiologica) {
       params = params.set('faseFisiologica', filtros.faseFisiologica);
     }
+    if (filtros.tipoAplicacion) {
+      params = params.set('tipoAplicacion', filtros.tipoAplicacion);
+    }
     if (filtros.soloConStock) {
       params = params.set('soloConStock', 'true');
     }

@@ -3,12 +3,16 @@
 > Estado: diseño. Las pantallas marcadas *existente* ya están en
 > `frontend/src/app/app.routes.ts`; las marcadas **proyectada** no existen aún.
 > Este documento no modifica código: describe qué construir y con qué contratos.
+> **Actualización 2026-12-21:** login 401/429, panel por roles, conciliación de
+> pagos (`/admin/pagos`) y caja (`/admin/caja`) ya están implementados
+> (`AUTO-AUDITORIA.md` §8). Siguen pendientes las pantallas de cuentas
+> bloqueadas/DLQ y el área de campo proyectada.
 
 ## 1. Objetivos
 
 1. Que un productor en campo (celular, sol, conectividad intermitente) registre un riego/aplicación en <1 minuto.
 2. Que el agrónomo revise varias campañas y detecte riesgos (carencia, severidad ALTA, estrés hídrico) sin abrir cada ficha.
-3. Cerrar la deuda UI ya documentada: conciliación de pagos, cuentas bloqueadas, DLQ y login 401/429.
+3. Cerrar la deuda UI ya documentada: login 401/429, conciliación de pagos y caja ya implementados; quedan las pantallas de cuentas bloqueadas y DLQ (servicios backend existentes, sin UI).
 
 ## 2. Alcance
 
@@ -25,11 +29,12 @@
 
 | Pantalla | Estado |
 |---|---|
-| Inicio, variedades (+detalle), insumos (+detalle), asesoramiento | Existe — `app.routes.ts:75-109` |
-| Login / registro | Existe (falta reflejar 401 con intentos y 429 con cuenta regresiva) — `agricultura/README.md:336` |
-| Carrito, mis pedidos + flujo pago QR, perfil, chat IA | Existe — `app.routes.ts:122-148` |
-| Admin: dashboard, insumos, variedades, etapas, plagas, pedidos, usuarios, calificaciones | Existe — `app.routes.ts:19-67` |
-| Admin: conciliación de pagos, cuentas bloqueadas, monitoreo DLQ (servicios ya existen en backend) | **Pendiente UI** — `agricultura/README.md:337-340`, `AUTO-AUDITORIA.md:182-185` |
+| Inicio, variedades (+detalle), insumos (+detalle), asesoramiento | Existe — `app.routes.ts` (rutas públicas) |
+| Login / registro | Existe; login muestra 401 con intentos restantes y 429 con cuenta regresiva — `features/auth/auth.pages.ts` |
+| Carrito, mis pedidos + flujo pago QR/tienda, perfil, chat IA | Existe; checkout con entrega/comprobante N10 y carrito por usuario — `app.routes.ts`, `features/pedidos/pedidos.pages.ts` |
+| Admin (por roles): dashboard, insumos, variedades, etapas, plagas, caja, pagos, pedidos, usuarios, calificaciones | Existe; `ADMIN` accede a todo, `AGRONOMO` al catálogo técnico y `CAJERO` a caja — `app.routes.ts` |
+| Admin: conciliación de pagos y caja | **Implementado** — `/admin/pagos` y `/admin/caja` (`features/admin/admin-pagos.page.ts`) |
+| Admin: cuentas bloqueadas y monitoreo DLQ (servicios backend existentes) | **Pendiente UI** — sin componentes/rutas en `app.routes.ts`; ver `AUTO-AUDITORIA.md` §8 |
 | Campo: parcelas, campañas, riego/aplicaciones/monitoreo/cosecha | **Proyectado** (este documento) |
 
 ## 4. Modelo de datos consumido / estados
@@ -53,20 +58,21 @@
 | `/campo/campanas/:id/cosecha/nueva` | Registrar cosecha | Kg, calibre, destino, °Brix (mango), merma; rendimiento parcial kg/ha en vivo |
 | `/campo/resumen` | Resumen de campaña | Totales de riego, aplicaciones por insumo, último monitoreo por plaga, avisos (carencia, severidad alta) |
 
-### 5.2 Cierre de deuda UI existente (antes que campo)
+### 5.2 Deuda UI existente (estado 2026-12-21)
 
-| Pantalla | Contrato backend ya existente | Componente |
+| Pantalla | Estado | Contrato backend / componente |
 |---|---|---|
-| `auth`: 401 con intentos restantes, 429 con countdown y `reintentarEnSegundos` | BR-A03/A04/A14 | `LoginPage` — mensajes desde el cuerpo de error, sin inventar textos de estado |
-| Admin › Conciliación de pagos | `GET /api/admin/pagos/pendientes`, aprobar/rechazar, cobro en tienda (`agricultura/README.md:181-185`) | Tabla con antigüedad, monto esperado vs. recibido, acciones con confirmación |
-| Admin › Cuentas bloqueadas | `GET /api/admin/usuarios/bloqueados`, desbloquear (`agricultura/README.md:186-188`) | Lista con nivel y `bloqueadoHasta` con countdown |
-| Admin › Monitoreo DLQ | `GET /api/admin/mensajes/dlq`, reprocesar | Lista + reproceso con confirmación; nunca auto-reprocesa |
+| `auth`: 401 con intentos restantes, 429 con countdown y `reintentarEnSegundos` | **Implementado** | BR-A03/A04/A14; `LoginPage` muestra mensajes desde el cuerpo de error y deshabilita el envío durante el bloqueo |
+| Admin › Conciliación de pagos | **Implementado** (`/admin/pagos`, solo ADMIN) | `GET /api/admin/pagos/pendientes`, `GET /api/admin/pagos/{pagoId}`, aprobar/rechazar (`agricultura/README.md` §4); tabla por estado, detalle/eventos y acciones con confirmación |
+| Admin › Caja de tienda | **Implementado** (`/admin/caja`, ADMIN y CAJERO) | `GET /api/admin/pagos/caja/pendientes` y `POST /api/admin/pagos/pedidos/{pedidoId}/tienda/confirmar`; muestra entrega/comprobante y confirma el cobro |
+| Admin › Cuentas bloqueadas | **Pendiente UI** | `GET /api/admin/usuarios/bloqueados`, `POST /api/admin/usuarios/{id}/desbloquear`; `AdminService` ya expone los métodos; falta componente/ruta |
+| Admin › Monitoreo DLQ | **Pendiente UI** | `GET /api/admin/mensajes/dlq`, `POST /api/admin/mensajes/dlq/{id}/reprocesar`; `AdminService` ya expone los métodos; falta componente/ruta |
 
 ### 5.3 Navegación
 
-- Shell público/cliente se mantiene; se agrega entrada **"Mi campo"** solo si el rol es PRODUCTOR/AGRONOMO/ADMIN.
-- Panel admin: nuevos enlaces en `admin-layout` para las tres pantallas de §5.2 (hoy ausentes, `agricultura/README.md:340`).
-- Guards: campo con `authGuard` + rol; un productor nunca ve el panel admin (ya protegido por `roleGuard`, `app.routes.ts:17-18`).
+- Shell público/cliente se mantiene; se agrega entrada **“Mi campo”** solo si el rol es PRODUCTOR/AGRONOMO/ADMIN (proyectado).
+- Panel admin: los enlaces de catálogo, caja y conciliación de pagos ya existen en `admin-layout.component.ts` y se filtran por rol (F4). Faltan los enlaces de cuentas bloqueadas y DLQ.
+- Guards: `/admin` ya exige `ADMIN`, `AGRONOMO` o `CAJERO` con `roleGuard`/`adminInicioGuard` y cada sección revalida su rol; el backend vuelve a validar cada endpoint. El campo futuro usará `authGuard` + rol.
 
 ## 6. Reglas de negocio (UX)
 
@@ -82,8 +88,8 @@
 
 ## 7. Criterios de aceptación
 
-- [ ] Login: tras 3 fallos se ve cuenta regresiva del bloqueo (60 s nivel 1) sin recargar; con contraseña correcta durante bloqueo se muestra el 429.
-- [ ] Admin puede conciliar un pago, desbloquear una cuenta y reprocesar un DLQ desde UI, consumiendo los endpoints existentes.
+- [ ] Login: tras 3 fallos se ve cuenta regresiva del bloqueo (60 s nivel 1) sin recargar; con contraseña correcta durante bloqueo se muestra el 429. **Implementado en UI; falta verificación E2E manual.**
+- [ ] Admin puede conciliar un pago y cobrar en tienda desde UI (implementado en `/admin/pagos` y `/admin/caja`). **Pendiente:** desbloquear una cuenta y reprocesar un DLQ desde UI (no existen esas pantallas).
 - [ ] Registrar un riego desde el celular toma ≤4 campos obligatorios y muestra la lámina mm/ha resultante antes de guardar.
 - [ ] Registrar aplicación precarga la dosis de etiqueta y avisa la fecha segura de cosecha si hay carencia.
 - [ ] Un PRODUCTOR no ve "Mi campo" de otro productor ni el panel admin; un CAJERO no ve el área de campo.

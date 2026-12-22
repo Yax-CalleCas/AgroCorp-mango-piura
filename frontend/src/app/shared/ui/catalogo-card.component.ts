@@ -86,6 +86,9 @@ import { ImagenComponent } from './imagen.component';
         <div class="mt-3">
           <p class="font-display text-[21px] font-bold leading-none tabular-nums text-ink-900">
             {{ precioDesde() | soles }}
+            <span class="align-baseline text-[10px] font-semibold tracking-normal text-ink-400">
+              + IGV
+            </span>
           </p>
           <p class="mt-1 truncate text-[10px] uppercase tracking-wider text-ink-400">
             Desde · {{ formatoPrincipal() }}

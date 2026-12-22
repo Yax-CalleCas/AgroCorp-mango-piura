@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
+import { environment } from '../config/environment';
 import { Presentacion, ProductoQuimico } from '../models/api.models';
 
 export interface LineaCarrito {
@@ -10,7 +11,7 @@ export interface LineaCarrito {
   presentacionNombre: string | null;
   /** Unidades base que contiene la presentación (kg, L...). */
   factorBase: number;
-  /** Precio de esa presentación. */
+  /** Precio de esa presentación (sin IGV). */
   precio: number;
   cantidad: number;
   /** Presentaciones completas que el stock permite comprar. */
@@ -22,11 +23,15 @@ export interface LineaCarrito {
 const STORAGE_KEY = 'agrocorp_carrito';
 
 /**
- * Carrito de compras persistido en localStorage.
+ * Carrito de compras persistido en localStorage, aislado por usuario (F3).
  *
  * Cada línea representa una presentación concreta (saco 50 kg, frasco 250 ml),
  * por eso la clave es producto + presentación: el mismo insumo puede convivir
  * en dos formatos distintos.
+ *
+ * La clave de almacenamiento incluye el id del usuario guardado en
+ * `environment.userKey`; así dos cuentas en el mismo navegador no comparten
+ * pedido y al cerrar sesión se limpia el carrito del usuario que sale.
  */
 @Injectable({ providedIn: 'root' })
 export class CarritoService {
@@ -50,8 +55,35 @@ export class CarritoService {
   readonly vacio = computed(() => this._lineas().length === 0);
 
   constructor() {
-    // Persiste automáticamente ante cualquier cambio.
-    effect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(this._lineas())));
+    // Persiste automáticamente ante cualquier cambio en la clave del usuario.
+    effect(() => {
+      const lineas = this._lineas();
+      const clave = this.claveStorage();
+      if (lineas.length === 0) {
+        localStorage.removeItem(clave);
+      } else {
+        localStorage.setItem(clave, JSON.stringify(lineas));
+      }
+    });
+  }
+
+  /**
+   * Recarga el carrito del usuario autenticado actual. Se llama desde
+   * AuthService después de guardar la sesión (login/registro).
+   */
+  recargarParaUsuario(): void {
+    this._lineas.set(this.leer());
+  }
+
+  /**
+   * Cierra la sesión del carrito: borra la clave del usuario actual y deja
+   * las líneas vacías. Debe llamarse antes de eliminar la sesión de
+   * localStorage.
+   */
+  limpiarSesion(): void {
+    const clave = this.claveStorage();
+    this._lineas.set([]);
+    localStorage.removeItem(clave);
   }
 
   /**
@@ -135,6 +167,86 @@ export class CarritoService {
     this._lineas.set([]);
   }
 
+  /**
+   * F2/F3: refresca el carrito contra el catálogo vigente antes de confirmar.
+   *
+   * - Actualiza precio, stock disponible (usando `disponibles` que calcula el
+   *   servidor por presentación), factor y nombre.
+   * - Ajusta cantidades al stock real y retira líneas agotadas o inexistentes.
+   */
+  reconciliarConCatalogo(productos: ProductoQuimico[]): {
+    actualizadas: number;
+    retiradas: number;
+  } {
+    const porId = new Map(productos.map((producto) => [producto.id, producto]));
+    let actualizadas = 0;
+    let retiradas = 0;
+
+    this._lineas.update((lineas) => {
+      const resultado: LineaCarrito[] = [];
+
+      for (const linea of lineas) {
+        const producto = porId.get(linea.productoId);
+        if (!producto) {
+          retiradas++;
+          continue;
+        }
+
+        let precio = producto.precio;
+        let disponibles: number;
+        let factorBase = producto.unidadesPorPresentacion || 1;
+        let presentacionNombre = producto.presentacion;
+
+        if (linea.presentacionId != null) {
+          const presentacion = (producto.presentaciones ?? []).find(
+            (item) => item.id === linea.presentacionId,
+          );
+          if (!presentacion) {
+            retiradas++;
+            continue;
+          }
+          precio = presentacion.precio;
+          disponibles = presentacion.disponibles;
+          factorBase = presentacion.factorBase;
+          presentacionNombre = presentacion.nombre;
+        } else {
+          disponibles = Math.max(0, Math.floor(producto.stock / factorBase));
+        }
+
+        if (disponibles <= 0) {
+          retiradas++;
+          continue;
+        }
+
+        const cantidad = Math.min(linea.cantidad, disponibles);
+        if (
+          precio !== linea.precio ||
+          cantidad !== linea.cantidad ||
+          disponibles !== linea.disponibles ||
+          lineasCambioDeNombre(linea, producto.nombre, presentacionNombre)
+        ) {
+          actualizadas++;
+        }
+
+        resultado.push({
+          ...linea,
+          nombre: producto.nombre,
+          presentacionNombre,
+          factorBase,
+          precio,
+          cantidad,
+          disponibles,
+          unidadMedida: producto.unidadMedida,
+          imagenUrl: producto.imagenUrl,
+        });
+      }
+
+      return resultado;
+    });
+
+    return { actualizadas, retiradas };
+  }
+
   /** Primera presentación con stock; si no hay, la primera registrada. */
   private presentacionPorDefecto(producto: ProductoQuimico): Presentacion | null {
     const presentaciones = producto.presentaciones ?? [];
@@ -145,8 +257,26 @@ export class CarritoService {
     );
   }
 
+  private claveStorage(): string {
+    const usuarioId = this.usuarioIdGuardado();
+    return usuarioId ? `${STORAGE_KEY}_${usuarioId}` : `${STORAGE_KEY}_anon`;
+  }
+
+  private usuarioIdGuardado(): string | null {
+    try {
+      const raw = localStorage.getItem(environment.userKey);
+      if (!raw) {
+        return null;
+      }
+      const usuario = JSON.parse(raw) as { id?: number | string };
+      return usuario?.id != null ? String(usuario.id) : null;
+    } catch {
+      return null;
+    }
+  }
+
   private leer(): LineaCarrito[] {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(this.claveStorage());
     if (!raw) {
       return [];
     }
@@ -169,4 +299,12 @@ export class CarritoService {
       return [];
     }
   }
+}
+
+function lineasCambioDeNombre(
+  linea: LineaCarrito,
+  nombre: string,
+  presentacionNombre: string | null,
+): boolean {
+  return linea.nombre !== nombre || linea.presentacionNombre !== presentacionNombre;
 }

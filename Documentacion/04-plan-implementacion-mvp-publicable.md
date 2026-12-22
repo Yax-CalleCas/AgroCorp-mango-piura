@@ -81,7 +81,7 @@ Base intacta en todo momento: catálogo · Pedido/Stock/Pago QR · auth · outbo
 **Salida:** pregunta con dosis inventada por la IA es bloqueada; pregunta de precio de catálogo responde con dato en vivo y cita; agrónomo valida/corrige desde admin y la corrección aprobada entra a KB.
 
 ### P5 — Publicación y monetización endurecidas
-1. Cierre de deuda ya documentada: UI admin de conciliación/cuentas bloqueadas/DLQ y login 401/429 (`agricultura/README.md:332-342`).
+1. Cierre de la deuda UI restante: pantallas admin de cuentas bloqueadas y DLQ (servicios backend existentes, sin UI al 2026-12-21). Login 401/429, panel por roles, conciliación de pagos (`/admin/pagos`) y caja (`/admin/caja`) ya están implementados (`AUTO-AUDITORIA.md` §8).
 2. Legales/soporte operativos: términos, privacidad, disclaimer agronómico, SLA de asesoría publicado, procedimiento de devoluciones.
 3. Observabilidad de negocio: conversión cotización→pedido, SLA de asesoría, fallback/incidentes de chat, DLQ.
 4. Monetización MVP (sin inventar precios en este documento): margen de insumos + tarifa de envío/promociones; asesoría incluida como servicio de postventa y, solo si el negocio lo valida, planes premium posteriores.

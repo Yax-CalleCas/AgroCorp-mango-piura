@@ -37,6 +37,24 @@ export const roleGuard: CanActivateFn = (route) => {
   return router.createUrlTree(['/']);
 };
 
+/**
+ * F4: entrada al panel. ADMIN ve el dashboard; AGRONOMO y CAJERO son
+ * redirigidos a su primera sección permitida en lugar de recibir un 403.
+ */
+export const adminInicioGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  if (!auth.autenticado()) {
+    return router.createUrlTree(['/auth/login']);
+  }
+  if (auth.esAdmin()) {
+    return true;
+  }
+  const ruta = auth.rutaPanel();
+  return ruta && ruta !== '/admin' ? router.createUrlTree([ruta]) : router.createUrlTree(['/']);
+};
+
 /** Evita que un usuario logueado vuelva a ver login/registro. */
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);

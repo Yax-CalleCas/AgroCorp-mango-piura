@@ -1,18 +1,20 @@
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ImagenService } from '../../core/services/imagen.service';
 import { IconComponent } from './icon.component';
 
-/** Formatos aceptados por el backend (ImagenStorageService). */
-const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
+/** Formatos aceptados por el backend (ImagenStorageService, R3). */
+const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const TIPOS_DOCUMENTO = ['application/pdf'];
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /**
- * Selector de imagen con subida desde el equipo o el móvil.
+ * Selector de imagen o documento PDF con subida desde el equipo o el móvil.
  *
- * Muestra la vista previa, permite arrastrar un archivo o elegirlo con el
- * explorador, y emite la ruta pública que devuelve el backend para guardarla
- * en el formulario. También acepta pegar una URL manualmente.
+ * Muestra la vista previa (o el icono de documento para PDF), permite
+ * arrastrar un archivo o elegirlo con el explorador, y emite la ruta pública
+ * que devuelve el backend para guardarla en el formulario. También acepta
+ * pegar una URL manualmente.
  */
 @Component({
   selector: 'app-subir-imagen',
@@ -32,10 +34,14 @@ const MAX_BYTES = 5 * 1024 * 1024;
           (dragleave)="arrastrando.set(false)"
           (drop)="onDrop($event)"
         >
-          @if (vistaPrevia(); as src) {
+          @if (!esDocumento() && vistaPrevia(); as src) {
             <img [src]="src" [alt]="etiqueta()" class="h-full w-full object-cover" />
           } @else {
-            <app-icon name="image" [tamano]="22" class="text-ink-300" />
+            <app-icon
+              [name]="esDocumento() ? 'file-text' : 'image'"
+              [tamano]="22"
+              class="text-ink-300"
+            />
           }
 
           @if (subiendo()) {
@@ -54,7 +60,11 @@ const MAX_BYTES = 5 * 1024 * 1024;
               (click)="archivo.click()"
             >
               <app-icon name="upload" [tamano]="14" />
-              {{ valor() ? 'Reemplazar imagen' : 'Subir imagen' }}
+              @if (valor()) {
+                {{ esDocumento() ? 'Reemplazar PDF' : 'Reemplazar imagen' }}
+              } @else {
+                {{ esDocumento() ? 'Subir PDF' : 'Subir imagen' }}
+              }
             </button>
             @if (valor()) {
               <button
@@ -67,14 +77,14 @@ const MAX_BYTES = 5 * 1024 * 1024;
                 Quitar
               </button>
             }
-            <span class="text-[11px] text-ink-400">{{ ayuda() }}</span>
+            <span class="text-[11px] text-ink-400">{{ textoAyuda() }}</span>
           </div>
 
           <input
             #archivo
             type="file"
             class="sr-only"
-            [accept]="TIPOS_PERMITIDOS.join(',')"
+            [accept]="tiposPermitidos().join(',')"
             (change)="onArchivo($event)"
           />
 
@@ -84,7 +94,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
             [value]="valor() ?? ''"
             [placeholder]="marcador()"
             [disabled]="subiendo()"
-            [attr.aria-label]="'URL de la imagen de ' + etiqueta()"
+            [attr.aria-label]="'URL de ' + etiqueta()"
             (input)="onUrl($event)"
           />
 
@@ -95,8 +105,13 @@ const MAX_BYTES = 5 * 1024 * 1024;
             </p>
           } @else {
             <p class="hint">
-              Elige una foto de tu equipo o arrástrala aquí; se guarda en el servidor y se
-              mostrará en la web.
+              @if (esDocumento()) {
+                Elige un PDF de tu equipo o arrástralo aquí; se guarda en el servidor y se
+                enlazará como documento descargable.
+              } @else {
+                Elige una foto de tu equipo o arrástrala aquí; se guarda en el servidor y se
+                mostrará en la web.
+              }
             </p>
           }
         </div>
@@ -108,27 +123,38 @@ export class SubirImagenComponent {
   private readonly imagenes = inject(ImagenService);
   private readonly destruir = inject(DestroyRef);
 
-  readonly TIPOS_PERMITIDOS = TIPOS_PERMITIDOS;
-
-  /** Ruta pública actual de la imagen (null si aún no hay). */
+  /** Ruta pública actual de la imagen o documento (null si aún no hay). */
   readonly valor = input<string | null>(null);
 
   /** Subcarpeta del backend donde se guarda el archivo. */
-  readonly carpeta = input<'etapas' | 'productos' | 'variedades' | 'plagas'>('etapas');
+  readonly carpeta = input<'etapas' | 'productos' | 'variedades' | 'plagas' | 'documentos'>(
+    'etapas',
+  );
 
   readonly etiqueta = input('la imagen');
   readonly marcador = input('/img/etapas/mi-imagen.jpg');
   /** Clases de tamaño de la vista previa. */
   readonly alto = input('h-24 w-24');
-  readonly ayuda = input('JPG, PNG, WEBP, GIF o SVG · máx. 5 MB');
+  readonly ayuda = input<string | null>(null);
 
-  /** Nueva ruta pública o null cuando se quita la imagen. */
+  /** Nueva ruta pública o null cuando se quita el archivo. */
   readonly valorCambiado = output<string | null>();
 
   readonly subiendo = signal(false);
   readonly arrastrando = signal(false);
   readonly error = signal<string | null>(null);
   private readonly vistaLocal = signal<string | null>(null);
+
+  /** R3: solo la carpeta documentos acepta PDF; el resto solo imágenes. */
+  readonly esDocumento = computed(() => this.carpeta() === 'documentos');
+  readonly tiposPermitidos = computed(() =>
+    this.esDocumento() ? TIPOS_DOCUMENTO : TIPOS_IMAGEN,
+  );
+  readonly textoAyuda = computed(
+    () =>
+      this.ayuda() ??
+      (this.esDocumento() ? 'PDF · máx. 5 MB' : 'JPG, PNG, WEBP o GIF · máx. 5 MB'),
+  );
 
   constructor() {
     this.destruir.onDestroy(() => this.liberarVistaLocal());
@@ -176,17 +202,27 @@ export class SubirImagenComponent {
   private subir(archivo: File): void {
     this.error.set(null);
 
-    if (!TIPOS_PERMITIDOS.includes(archivo.type)) {
-      this.error.set('Formato no soportado. Usa una imagen JPG, PNG, WEBP, GIF o SVG.');
+    if (!this.tiposPermitidos().includes(archivo.type)) {
+      this.error.set(
+        this.esDocumento()
+          ? 'Formato no soportado. Solo se aceptan documentos PDF.'
+          : 'Formato no soportado. Usa una imagen JPG, PNG, WEBP o GIF.',
+      );
       return;
     }
     if (archivo.size > MAX_BYTES) {
-      this.error.set('La imagen supera los 5 MB. Comprímela o elige otra.');
+      this.error.set(
+        this.esDocumento()
+          ? 'El documento supera los 5 MB. Redúcelo o elige otro.'
+          : 'La imagen supera los 5 MB. Comprímela o elige otra.',
+      );
       return;
     }
 
     this.liberarVistaLocal();
-    this.vistaLocal.set(URL.createObjectURL(archivo));
+    if (archivo.type.startsWith('image/')) {
+      this.vistaLocal.set(URL.createObjectURL(archivo));
+    }
     this.subiendo.set(true);
 
     this.imagenes.subir(archivo, this.carpeta()).subscribe({
@@ -200,7 +236,8 @@ export class SubirImagenComponent {
         this.liberarVistaLocal();
         const mensaje = (error.error as { message?: string } | null)?.message;
         this.error.set(
-          mensaje ?? 'No se pudo subir la imagen. Revisa que el servidor esté encendido.',
+          mensaje ??
+            'No se pudo subir el archivo. Revisa que el servidor esté encendido.',
         );
       },
     });

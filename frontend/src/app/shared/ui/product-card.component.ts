@@ -94,7 +94,9 @@ import { ImagenComponent } from './imagen.component';
 
           <div class="mt-auto flex items-end justify-between gap-2 border-t border-ink-100 pt-3">
             <div>
-              <p class="text-[9px] font-semibold uppercase tracking-wider text-ink-400">Desde</p>
+              <p class="text-[9px] font-semibold uppercase tracking-wider text-ink-400">
+                Desde <span class="normal-case tracking-normal">(+ IGV)</span>
+              </p>
               <p class="font-display text-[18px] font-semibold tabular-nums text-ink-900">
                 {{ precioDesde() | soles }}
               </p>
@@ -175,7 +177,9 @@ import { ImagenComponent } from './imagen.component';
 
           <div class="mt-auto flex items-end justify-between gap-2 border-t border-ink-100 pt-4">
             <div>
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-ink-400">Desde</p>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+                Desde <span class="normal-case tracking-normal">(+ IGV)</span>
+              </p>
               <p class="mt-0.5 font-display text-[19px] font-semibold tabular-nums text-ink-900">
                 {{ precioDesde() | soles }}
               </p>

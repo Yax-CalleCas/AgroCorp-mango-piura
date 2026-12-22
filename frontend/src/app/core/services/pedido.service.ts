@@ -5,7 +5,9 @@ import { environment } from '../config/environment';
 import {
   AprobarPagoRequest,
   EstadoPedido,
+  MetodosPagoResponse,
   Pago,
+  PagoCaja,
   PagoConfirmarRequest,
   PagoIntencionRequest,
   PagoIntencionResponse,
@@ -87,7 +89,7 @@ export class PedidoService {
   }
 
   // ------------------------------------------------------------------
-  // Administración de pagos (conciliación)
+  // Administración de pagos (conciliación, solo ADMIN)
   // ------------------------------------------------------------------
 
   /** Cola de conciliación. estado='TODOS' para ver todo. */
@@ -106,6 +108,24 @@ export class PedidoService {
 
   rechazarPago(pagoId: number, request: RechazarPagoRequest): Observable<Pago> {
     return this.http.post<Pago>(`${environment.apiUrl}/admin/pagos/${pagoId}/rechazar`, request);
+  }
+
+  // ------------------------------------------------------------------
+  // Métodos de pago disponibles (público)
+  // ------------------------------------------------------------------
+
+  /** S1/C4: métodos de pago habilitados realmente por el servidor. */
+  metodosPago(): Observable<MetodosPagoResponse> {
+    return this.http.get<MetodosPagoResponse>(`${environment.apiUrl}/pagos/metodos`);
+  }
+
+  // ------------------------------------------------------------------
+  // Caja (S4/F1): ADMIN o CAJERO confirman el cobro en tienda
+  // ------------------------------------------------------------------
+
+  /** Cola de pagos en tienda pendientes de cobro. */
+  cajaPendientes(): Observable<PagoCaja[]> {
+    return this.http.get<PagoCaja[]>(`${environment.apiUrl}/admin/pagos/caja/pendientes`);
   }
 
   confirmarCobroTienda(pedidoId: number, observacion?: string): Observable<Pago> {

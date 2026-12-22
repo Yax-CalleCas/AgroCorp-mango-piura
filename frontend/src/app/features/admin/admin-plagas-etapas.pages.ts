@@ -580,6 +580,28 @@ export class AdminPlagasPage implements OnInit {
               placeholder="Frecuencia, volumen o suspensión de riego..."
             ></textarea>
           </div>
+
+          <div class="sm:col-span-2">
+            <label for="recomendacionesGenerales" class="label">Recomendaciones generales</label>
+            <textarea
+              id="recomendacionesGenerales"
+              rows="3"
+              class="field resize-none"
+              formControlName="recomendacionesGenerales"
+              placeholder="Manejo agronómico recomendado durante esta etapa..."
+            ></textarea>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="erroresComunes" class="label">Errores comunes</label>
+            <textarea
+              id="erroresComunes"
+              rows="3"
+              class="field resize-none"
+              formControlName="erroresComunes"
+              placeholder="Prácticas que conviene evitar en esta etapa..."
+            ></textarea>
+          </div>
         </div>
 
         <div class="modal-actions">
@@ -622,6 +644,8 @@ export class AdminEtapasPage implements OnInit {
     diasDuracion: [30, Validators.min(1)],
     descripcion: [''],
     recomendacionesRiego: [''],
+    recomendacionesGenerales: [''],
+    erroresComunes: [''],
     imagenUrl: [''],
   });
 
@@ -655,6 +679,8 @@ export class AdminEtapasPage implements OnInit {
       diasDuracion: 30,
       descripcion: '',
       recomendacionesRiego: '',
+      recomendacionesGenerales: '',
+      erroresComunes: '',
       imagenUrl: '',
     });
     this.modalAbierto.set(true);
@@ -670,6 +696,8 @@ export class AdminEtapasPage implements OnInit {
       diasDuracion: etapa.diasDuracion ?? 30,
       descripcion: etapa.descripcion ?? '',
       recomendacionesRiego: etapa.recomendacionesRiego ?? '',
+      recomendacionesGenerales: etapa.recomendacionesGenerales ?? '',
+      erroresComunes: etapa.erroresComunes ?? '',
       imagenUrl: etapa.imagenUrl ?? '',
     });
     this.modalAbierto.set(true);
@@ -697,6 +725,8 @@ export class AdminEtapasPage implements OnInit {
       diasDuracion: Number(v.diasDuracion),
       descripcion: v.descripcion || undefined,
       recomendacionesRiego: v.recomendacionesRiego || undefined,
+      recomendacionesGenerales: v.recomendacionesGenerales || undefined,
+      erroresComunes: v.erroresComunes || undefined,
       // Cadena vacía = quitar la imagen (el backend distingue null de "").
       imagenUrl: v.imagenUrl.trim(),
     };

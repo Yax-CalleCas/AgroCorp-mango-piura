@@ -106,7 +106,7 @@ function esSolido(producto: ProductoQuimico): boolean {
             </h1>
             <p class="mt-2 text-[13px] leading-relaxed text-ink-500">
               Fertilizantes, fungicidas e insecticidas con presentaciones en mililitros, litros,
-              gramos y kilos. Precio por presentación y stock real.
+              gramos y kilos. Precio por presentación (+ IGV) y stock real.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -230,6 +230,21 @@ function esSolido(producto: ProductoQuimico): boolean {
             </select>
           </div>
 
+          <div>
+            <label for="tipoAplicacion" class="label">Tipo de aplicación</label>
+            <select
+              id="tipoAplicacion"
+              class="field"
+              [value]="tipoAplicacionActiva()"
+              (change)="tipoAplicacionActiva.set($any($event.target).value)"
+            >
+              <option value="">Todas</option>
+              @for (tipo of tiposAplicacion(); track tipo) {
+                <option [value]="tipo">{{ etiquetaTipoAplicacion(tipo) }}</option>
+              }
+            </select>
+          </div>
+
           <div class="flex items-end">
             <label
               class="flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-[0.85rem] border border-ink-200 bg-white px-3.5 text-[12px] font-medium text-ink-700 transition hover:border-brand-300 hover:bg-brand-50/40"
@@ -246,7 +261,8 @@ function esSolido(producto: ProductoQuimico): boolean {
 
           <div class="flex items-end justify-end gap-2 sm:col-span-2">
             <p class="hidden text-[11px] leading-snug text-ink-400 md:block">
-              El stock y el precio se validan en el servidor al confirmar.
+              El stock y el precio se validan en el servidor al confirmar. El IGV (18 %) se agrega
+              al total del pedido.
             </p>
             <button type="button" class="btn-ghost btn-sm" (click)="limpiar()">
               <app-icon name="refresh" [tamano]="13" />
@@ -382,8 +398,20 @@ export class InsumosPage implements OnInit {
   readonly unidadActiva = signal<FiltroUnidad>('TODOS');
   readonly faseActiva = signal('');
   readonly plagaActiva = signal<number | null>(null);
+  readonly tipoAplicacionActiva = signal('');
   readonly soloStock = signal(false);
   readonly orden = signal('relevancia');
+
+  /** Tipos de aplicación presentes en el catálogo cargado (sin inventar valores). */
+  readonly tiposAplicacion = computed(() =>
+    [
+      ...new Set(
+        this.productos()
+          .map((p) => (p.tipoAplicacion ?? '').trim().toUpperCase())
+          .filter((tipo) => tipo.length > 0),
+      ),
+    ].sort((a, b) => a.localeCompare(b)),
+  );
 
   /** Paginación del catálogo. */
   readonly tamanoPagina = 8;
@@ -400,6 +428,7 @@ export class InsumosPage implements OnInit {
     const unidad = this.unidadActiva();
     const fase = this.faseActiva();
     const plaga = this.plagaActiva();
+    const tipoAplicacion = this.tipoAplicacionActiva();
     const soloStock = this.soloStock();
 
     const base = this.productos().filter((p) => {
@@ -412,6 +441,12 @@ export class InsumosPage implements OnInit {
       if (unidad === 'SOLIDOS' && !esSolido(p)) return false;
       if (fase && p.etapaFisiologicaIdeal !== fase) return false;
       if (plaga && !p.plagasIds.includes(plaga)) return false;
+      if (
+        tipoAplicacion &&
+        (p.tipoAplicacion ?? '').trim().toUpperCase() !== tipoAplicacion.trim().toUpperCase()
+      ) {
+        return false;
+      }
       if (soloStock) {
         const disponible =
           (p.presentaciones ?? []).some((presentacion) => presentacion.disponibles > 0) ||
@@ -476,6 +511,7 @@ export class InsumosPage implements OnInit {
       this.unidadActiva() !== 'TODOS' ||
       this.faseActiva() !== '' ||
       this.plagaActiva() !== null ||
+      this.tipoAplicacionActiva() !== '' ||
       this.soloStock(),
   );
 
@@ -492,7 +528,12 @@ export class InsumosPage implements OnInit {
     const etapaId = Number(this.route.snapshot.queryParamMap.get('etapaId'));
     const categoria = this.route.snapshot.queryParamMap.get('categoria');
     const aplicacion = this.route.snapshot.queryParamMap.get('aplicacion');
+    const tipoAplicacion = this.route.snapshot.queryParamMap.get('tipoAplicacion');
     const termino = this.route.snapshot.queryParamMap.get('q')?.trim();
+
+    if (tipoAplicacion) {
+      this.tipoAplicacionActiva.set(tipoAplicacion.toUpperCase());
+    }
 
     if (termino) {
       this.busqueda.set(termino);
@@ -595,12 +636,24 @@ export class InsumosPage implements OnInit {
     this.unidadActiva.set('TODOS');
     this.faseActiva.set('');
     this.plagaActiva.set(null);
+    this.tipoAplicacionActiva.set('');
     this.soloStock.set(false);
     this.filtroExterno.set('');
     this.orden.set('relevancia');
     this.pagina.set(1);
     void this.router.navigate(['/insumos']);
     this.cargarTodo();
+  }
+
+  etiquetaTipoAplicacion(tipo: string): string {
+    const etiquetas: Record<string, string> = {
+      FOLIAR: 'Foliar',
+      EDAFICA: 'Edáfica',
+      FERTIRRIEGO: 'Fertirriego',
+      DRENCH: 'Drench',
+      SEMILLA: 'Tratamiento de semilla',
+    };
+    return etiquetas[tipo] ?? (tipo.charAt(0) + tipo.slice(1).toLowerCase());
   }
 
   private precioMinimo(producto: ProductoQuimico): number {
@@ -753,6 +806,42 @@ export class InsumosPage implements OnInit {
               </section>
             }
 
+            <!-- Documentos técnicos -->
+            @if (producto()!.fichaTecnicaUrl || producto()!.hojaSeguridadUrl) {
+              <section class="border-t border-ink-100 px-6 py-5 sm:px-8">
+                <h2 class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">
+                  <app-icon name="file-text" [tamano]="13" class="text-brand-600" />
+                  Documentos técnicos
+                </h2>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  @if (producto()!.fichaTecnicaUrl) {
+                    <a
+                      [href]="img.resolver(producto()!.fichaTecnicaUrl)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-secondary btn-sm"
+                    >
+                      <app-icon name="file-text" [tamano]="14" />
+                      Ficha técnica (PDF)
+                      <app-icon name="external" [tamano]="12" />
+                    </a>
+                  }
+                  @if (producto()!.hojaSeguridadUrl) {
+                    <a
+                      [href]="img.resolver(producto()!.hojaSeguridadUrl)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn-secondary btn-sm"
+                    >
+                      <app-icon name="shield-check" [tamano]="14" />
+                      Hoja de seguridad (PDF)
+                      <app-icon name="external" [tamano]="12" />
+                    </a>
+                  }
+                </div>
+              </section>
+            }
+
             <footer
               class="flex flex-wrap items-center gap-2 border-t border-ink-100 bg-ink-50/60 px-6 py-4 text-[10px] text-ink-400 sm:px-8"
             >
@@ -768,9 +857,13 @@ export class InsumosPage implements OnInit {
               <div class="border-b border-ink-100 px-6 py-5">
                 <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">
                   Precio de la presentación
+                  <span class="normal-case tracking-normal text-ink-500">(+ IGV)</span>
                 </p>
                 <p class="mt-1 font-display text-[32px] font-semibold leading-none tabular-nums text-ink-900">
                   {{ precioActual() | soles }}
+                </p>
+                <p class="mt-1 text-[11px] text-ink-400">
+                  Precio sin IGV; el IGV (18 %) se calcula al confirmar el pedido.
                 </p>
                 <p class="mt-2 flex items-center gap-1.5 text-[12px]">
                   @if (disponiblesActuales() > 0) {
@@ -802,7 +895,7 @@ export class InsumosPage implements OnInit {
                             [value]="presentacion.nombre"
                             [disabled]="presentacion.disponibles === 0"
                           >
-                            {{ presentacion.nombre }} · {{ presentacion.precio | soles }}
+                            {{ presentacion.nombre }} · {{ presentacion.precio | soles }} + IGV
                             {{ presentacion.disponibles === 0 ? ' (agotado)' : '' }}
                           </option>
                         }
@@ -857,7 +950,10 @@ export class InsumosPage implements OnInit {
                 }
 
                 <div class="mt-4 flex items-center justify-between rounded-xl bg-ink-50 px-4 py-3">
-                  <span class="text-[12px] font-medium text-ink-500">Subtotal estimado</span>
+                  <span class="text-[12px] font-medium text-ink-500">
+                    Subtotal estimado
+                    <span class="text-[10px] text-ink-400">(+ IGV)</span>
+                  </span>
                   <span class="font-display text-[16px] font-semibold tabular-nums text-ink-900">
                     {{ precioActual() * cantidad() | soles }}
                   </span>
@@ -1026,7 +1122,7 @@ export class InsumoDetallePage implements OnInit {
     const p = this.producto();
     if (!p) return [];
     const presentaciones = (p.presentaciones ?? []).map((item) => item.nombre).join(' · ');
-    return [
+    const datos: { etiqueta: string; valor: string }[] = [
       { etiqueta: 'Presentaciones', valor: presentaciones || p.presentacion || '—' },
       { etiqueta: 'Tamaño de presentación', valor: p.tamanioPresentacion ?? '—' },
       { etiqueta: 'Empaque principal', valor: p.presentacionPrincipal ?? '—' },
@@ -1044,6 +1140,27 @@ export class InsumoDetallePage implements OnInit {
       { etiqueta: 'Tipo', valor: p.tipo ?? '—' },
       { etiqueta: 'Categoría', valor: this.etiquetaCategoria(p.categoria) },
     ];
+
+    if (p.ingredienteActivo) {
+      datos.push({ etiqueta: 'Ingrediente activo', valor: p.ingredienteActivo });
+    }
+    if (p.registroSenasa) {
+      datos.push({ etiqueta: 'Registro SENASA', valor: p.registroSenasa });
+    }
+    if (p.categoriaToxica) {
+      datos.push({ etiqueta: 'Categoría tóxica', valor: p.categoriaToxica });
+    }
+    if (p.periodoCarenciaDias != null) {
+      datos.push({
+        etiqueta: 'Periodo de carencia',
+        valor: `${p.periodoCarenciaDias} ${p.periodoCarenciaDias === 1 ? 'día' : 'días'}`,
+      });
+    }
+    if (p.tipoAplicacion) {
+      datos.push({ etiqueta: 'Tipo de aplicación', valor: p.tipoAplicacion });
+    }
+
+    return datos;
   }
 
   cambiarPresentacion(nombre: string): void {

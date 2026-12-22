@@ -132,6 +132,8 @@ export class MotivoRechazoPipe implements PipeTransform {
     PROVEEDOR_ERROR: 'Error del proveedor de pagos',
     MONEDA_INVALIDA: 'Moneda no admitida',
     REFERENCIA_INVALIDA: 'Referencia de QR inválida',
+    ESTADO_PAGO_INVALIDO: 'El pago no admite aprobación en su estado actual',
+    PEDIDO_CANCELADO: 'El pedido fue cancelado',
   };
 
   transform(value: string | null | undefined): string {

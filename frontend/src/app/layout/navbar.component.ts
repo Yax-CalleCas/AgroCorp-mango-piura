@@ -7,7 +7,8 @@ import { IconComponent } from '../shared/ui/icon.component';
 interface EnlaceNav {
   ruta: string;
   etiqueta: string;
-  soloAdmin?: boolean;
+  /** F4: visible solo para ADMIN, AGRONOMO o CAJERO. */
+  soloPanel?: boolean;
   soloSesion?: boolean;
 }
 
@@ -143,15 +144,15 @@ interface EnlaceNav {
                     <app-icon name="package" [tamano]="16" class="text-ink-400" />
                     Mis pedidos
                   </a>
-                  @if (auth.esAdmin()) {
+                  @if (auth.puedePanel()) {
                     <a
-                      routerLink="/admin"
+                      [routerLink]="auth.rutaPanel() ?? '/admin'"
                       class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-ink-600 transition hover:bg-ink-50 hover:text-ink-900"
                       role="menuitem"
                       (click)="cerrarMenus()"
                     >
                       <app-icon name="dashboard" [tamano]="16" class="text-ink-400" />
-                      Panel de administración
+                      {{ auth.etiquetaPanel() }}
                     </a>
                   }
                   <div class="my-1 h-px bg-ink-100"></div>
@@ -227,6 +228,16 @@ interface EnlaceNav {
                   <app-icon name="user" [tamano]="16" />
                   Mi perfil
                 </a>
+                @if (auth.puedePanel()) {
+                  <a
+                    [routerLink]="auth.rutaPanel() ?? '/admin'"
+                    class="btn-secondary"
+                    (click)="menuAbierto.set(false)"
+                  >
+                    <app-icon name="dashboard" [tamano]="16" />
+                    {{ auth.etiquetaPanel() }}
+                  </a>
+                }
                 <button type="button" class="btn-secondary" (click)="salir()">
                   <app-icon name="logout" [tamano]="16" />
                   Cerrar sesión
@@ -261,7 +272,7 @@ export class NavbarComponent {
     { ruta: '/asesoramiento', etiqueta: 'Asesoramiento' },
     { ruta: '/chat', etiqueta: 'Asesor IA', soloSesion: true },
     { ruta: '/pedidos', etiqueta: 'Mis pedidos', soloSesion: true },
-    { ruta: '/admin', etiqueta: 'Panel admin', soloAdmin: true },
+    { ruta: '/admin', etiqueta: 'Panel de gestión', soloPanel: true },
   ];
 
   @HostListener('window:resize')
@@ -273,8 +284,8 @@ export class NavbarComponent {
 
   enlacesVisibles(): EnlaceNav[] {
     return this.todosLosEnlaces.filter((e) => {
-      if (e.soloAdmin) {
-        return this.auth.esAdmin();
+      if (e.soloPanel) {
+        return this.auth.puedePanel();
       }
       if (e.soloSesion) {
         return this.auth.autenticado();
@@ -290,6 +301,7 @@ export class NavbarComponent {
       CLIENTE: 'Cliente',
       AGRONOMO: 'Agrónomo',
       ADMIN: 'Administrador',
+      CAJERO: 'Cajero',
     };
     return etiquetas[rol] ?? rol;
   }

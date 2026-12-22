@@ -13,7 +13,13 @@ import {
   Rol,
   UsuarioAdmin,
 } from '../../core/models/api.models';
-import { EstadoPedidoPipe, FechaPipe, SolesPipe } from '../../shared/pipes/formato.pipes';
+import {
+  EstadoPagoPipe,
+  EstadoPedidoPipe,
+  FechaPipe,
+  ModalidadPagoPipe,
+  SolesPipe,
+} from '../../shared/pipes/formato.pipes';
 import { EmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ConfirmService } from '../../shared/ui/confirm.service';
@@ -30,6 +36,8 @@ import { ModalComponent } from '../../shared/ui/modal.component';
     SolesPipe,
     FechaPipe,
     EstadoPedidoPipe,
+    EstadoPagoPipe,
+    ModalidadPagoPipe,
     EmptyStateComponent,
     IconComponent,
   ],
@@ -81,8 +89,12 @@ import { ModalComponent } from '../../shared/ui/modal.component';
             {{ estado | estadoPedido }} ({{ contar(estado) }})
           </button>
         }
-        <a routerLink="/admin/calificaciones" class="btn-ghost btn-sm ml-auto hidden sm:inline-flex">
-          Ver reseñas
+        <a routerLink="/admin/caja" class="btn-ghost btn-sm ml-auto hidden sm:inline-flex">
+          Caja de tienda
+          <app-icon name="chevron-right" [tamano]="13" />
+        </a>
+        <a routerLink="/admin/pagos" class="btn-ghost btn-sm hidden sm:inline-flex">
+          Conciliación de pagos
           <app-icon name="chevron-right" [tamano]="13" />
         </a>
       </div>
@@ -137,6 +149,39 @@ import { ModalComponent } from '../../shared/ui/modal.component';
               </header>
 
               <div class="p-4 sm:p-5">
+                <div class="mb-3 flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
+                  <span class="inline-flex items-center gap-1 rounded-lg bg-ink-50 px-2 py-1">
+                    <app-icon name="wallet" [tamano]="11" />
+                    {{ pedido.modalidadPago ? (pedido.modalidadPago | modalidadPago) : 'Pago sin elegir' }}
+                  </span>
+                  @if (pedido.pago; as pago) {
+                    <span [class]="clasePago(pago.estadoPago)">
+                      {{ pago.estadoPago | estadoPago }}
+                    </span>
+                  }
+                  @if (pedido.modoEntrega) {
+                    <span class="inline-flex items-center gap-1 rounded-lg bg-ink-50 px-2 py-1">
+                      <app-icon name="truck" [tamano]="11" />
+                      {{ pedido.modoEntrega === 'ENVIO' ? 'Envío' : 'Recojo en tienda' }}
+                      @if (pedido.costoEnvio) {
+                        · envío {{ pedido.costoEnvio | soles }}
+                      }
+                    </span>
+                  }
+                  @if (pedido.tipoComprobante) {
+                    <span class="inline-flex items-center gap-1 rounded-lg bg-ink-50 px-2 py-1">
+                      <app-icon name="file-text" [tamano]="11" />
+                      {{ pedido.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta' }}
+                      @if (pedido.documentoReceptor) {
+                        · {{ pedido.documentoReceptor }}
+                      }
+                    </span>
+                  }
+                  @if (pedido.direccionEntrega) {
+                    <span class="truncate">Entrega: {{ pedido.direccionEntrega }}</span>
+                  }
+                </div>
+
                 <ul class="grid gap-1 text-[11px] text-ink-600 sm:grid-cols-2 lg:grid-cols-3">
                   @for (detalle of pedido.detalles; track detalle.id) {
                     <li class="flex justify-between gap-2 rounded-lg bg-ink-50/60 px-2.5 py-1.5">
@@ -153,10 +198,33 @@ import { ModalComponent } from '../../shared/ui/modal.component';
 
                 <div class="mt-3 flex flex-wrap gap-1.5 border-t border-ink-100 pt-3">
                   @if (pedido.estadoPedido === 'PENDIENTE') {
-                    <button type="button" class="btn-primary btn-sm" (click)="confirmarPago(pedido)">
-                      <app-icon name="wallet" [tamano]="13" />
-                      Confirmar pago
-                    </button>
+                    @if (pedido.pago?.estadoPago === 'EN_VERIFICACION') {
+                      <a routerLink="/admin/pagos" class="btn-primary btn-sm">
+                        <app-icon name="shield-check" [tamano]="13" />
+                        Revisar pago
+                      </a>
+                      <span class="inline-flex items-center gap-1 px-1 text-[10px] text-ink-400">
+                        El cliente declaró una transferencia; concíliala en Pagos.
+                      </span>
+                    } @else if (
+                      pedido.modalidadPago === 'PAGO_EN_TIENDA' ||
+                      pedido.pago?.metodoPago === 'PAGO_EN_TIENDA'
+                    ) {
+                      <a routerLink="/admin/caja" class="btn-primary btn-sm">
+                        <app-icon name="banknote" [tamano]="13" />
+                        Cobrar en caja
+                      </a>
+                    } @else if (pedido.pago; as pagoPendiente) {
+                      <a routerLink="/admin/pagos" class="btn-secondary btn-sm">
+                        <app-icon name="shield-check" [tamano]="13" />
+                        Ver pago ({{ pagoPendiente.estadoPago | estadoPago }})
+                      </a>
+                    } @else {
+                      <span class="inline-flex items-center gap-1 px-1 text-[10px] text-ink-400">
+                        <app-icon name="clock" [tamano]="11" />
+                        Esperando que el cliente elija forma de pago.
+                      </span>
+                    }
                   }
                   @if (siguiente(pedido.estadoPedido); as siguienteEstado) {
                     <button
@@ -242,13 +310,17 @@ export class AdminPedidosPage implements OnInit {
     return mapa[estado] ?? null;
   }
 
-  confirmarPago(pedido: Pedido): void {
-    this.pedidoService.confirmarPago(pedido.id).subscribe({
-      next: () => {
-        this.notify.exito(`Pago del pedido #${pedido.id} confirmado.`);
-        this.cargar();
-      },
-    });
+  /** S4: los pagos ya no se confirman por el flujo legacy; se derivan a Caja o Pagos. */
+  clasePago(estado: string): string {
+    const mapa: Record<string, string> = {
+      PENDIENTE: 'badge-warn',
+      EN_VERIFICACION: 'badge-warn',
+      COMPLETADO: 'badge-brand',
+      RECHAZADO: 'badge-danger',
+      EXPIRADO: 'badge-neutral',
+      REEMBOLSADO: 'badge-neutral',
+    };
+    return mapa[estado] ?? 'badge-neutral';
   }
 
   avanzar(pedido: Pedido, estado: EstadoPedido): void {
